@@ -179,8 +179,6 @@ _WH_BH_EARLY_CONVERSION = {
     DataFormat.Float32: (FP32_MANTISSA_BITS, True),
     DataFormat.Tf32: (SRC_MANT_BITS, True),
     DataFormat.Float16_b: (BF16_MANT_BITS, True),
-    # Block floats leave early as E8M6; the late stage applies the shared block
-    # exponent as a bit-slice, so it drops the low bits on every architecture.
     DataFormat.Bfp8_b: (E8M6_MANT_BITS, True),
     DataFormat.Bfp4_b: (E8M6_MANT_BITS, True),
     DataFormat.Bfp2_b: (E8M6_MANT_BITS, True),
@@ -271,10 +269,6 @@ class BlackholeArch(ArchGolden):
         multiplier_srcA_bits=_WH_BH_MULTIPLIER_SRCA_BITS,
         dest_ties_away=True,
     )
-    # The packer truncates these on the card where the stimuli codecs round.
-    # The three block floats come along because they leave by the same
-    # conversion: their lattice is a shared block exponent rather than a
-    # mantissa width, but it is floored the same way.
     pack = Pack(
         _BLACKHOLE_L1,
         early_conversion=_WH_BH_EARLY_CONVERSION,
