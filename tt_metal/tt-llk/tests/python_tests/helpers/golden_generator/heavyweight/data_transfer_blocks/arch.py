@@ -184,9 +184,8 @@ _WH_BH_EARLY_CONVERSION = {
     DataFormat.Bfp2_b: (E8M6_MANT_BITS, True),
 }
 
-# The multiplier's phase split, as (srcA, srcB) mantissa bits per phase. srcA
-# reaches only 9 of the 10 the register holds, which is why no fidelity here is
-# exact, unlike Quasar where the four phases rebuild the operands.
+# The multiplier's phase split, as (srcA, srcB) mantissa bits per phase, with
+# srcA reaching only 9 of the 10 the register holds.
 _WH_BH_MANTISSA_SPLIT = (4, 6)
 _WH_BH_MULTIPLIER_SRCA_BITS = 9
 
