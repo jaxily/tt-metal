@@ -270,7 +270,7 @@ def test_pair_layout_matches_the_firmware_header():
     assert high and low
     assert re.search(r"put_ts_data\(w, stamp, pair_id_base \+ k, hi, lo\)", text)
     assert re.search(
-        r"NOC_COUNTERS_HEADER_PROFILER_ID,\s*NOC_COUNTERS_PAIR_PROFILER_ID_BASE,\s*llk::perf::noc::NIU_NOCS,\s*kGroups,\s*kTotal,",
+        r"NOC_COUNTERS_HEADER_PROFILER_ID,\s*NOC_COUNTERS_PAIR_PROFILER_ID_BASE,\s*llk::perf::noc::NIU_NOCS,\s*kGroups,\s*kTotal,\s*\[\]\(\w+ i\) \{ return noc_counters_values\[i\]; \}",
         capture.read_text(),
     )
     offsets = {"high": 1 if high.group(1) else 0, "low": 1 if low.group(1) else 0}
