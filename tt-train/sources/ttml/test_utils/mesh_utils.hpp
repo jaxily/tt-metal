@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include <optional>
+#include <string_view>
 #include <tt-metalium/discovery/system_mesh.hpp>
 #include <tt-metalium/vocabulary/mesh_coord.hpp>
 
@@ -25,14 +26,30 @@ inline bool system_supports_mesh(const tt::tt_metal::distributed::MeshShape& sha
     return system_mesh_size() >= shape.mesh_size();
 }
 
+// The multi-device CI legs select suites by name (--gtest_filter="Mesh*" on QuietBox 2, "Galaxy*" on Galaxy) and the
+// single-device legs skip them, so a multi-device suite named otherwise runs nowhere.
+inline ::testing::AssertionResult check_mesh_suite_name(const tt::tt_metal::distributed::MeshShape& shape) {
+    const std::string_view suite = ::testing::UnitTest::GetInstance()->current_test_info()->test_suite_name();
+    if (shape.mesh_size() <= 1 || suite.starts_with("Mesh") || suite.starts_with("Galaxy")) {
+        return ::testing::AssertionSuccess();
+    }
+    return ::testing::AssertionFailure() << fmt::format(
+               "Suite {} needs a {} mesh, so its name must start with Mesh or Galaxy for a multi-device CI leg to "
+               "select it",
+               suite,
+               shape);
+}
+
 }  // namespace ttml::test_utils
 
-// GTEST_SKIP() expands into a return statement, so this also has to be a macro.
-// Simple check to skip if the system does not have enough devices for the mesh.
-// Any failures with mesh open should actually fail the test elsewhere.
+// ASSERT_TRUE() and GTEST_SKIP() expand into return statements, so this has to be a macro.
+// Skips if the system does not have enough devices for the mesh; any failure with the mesh open should fail the test
+// elsewhere. A multi-device suite must be named for a multi-device CI leg to select it. That is asserted before the
+// skip, so a misnamed suite fails on every runner, including single-device ones.
 #define SKIP_UNLESS_MESH_SUPPORTED(shape)                                       \
     do {                                                                        \
         const auto& s = (shape);                                                \
+        ASSERT_TRUE(ttml::test_utils::check_mesh_suite_name(s));                \
         if (!ttml::test_utils::system_supports_mesh(s)) {                       \
             GTEST_SKIP() << fmt::format(                                        \
                 "Skipping test: a {} mesh needs {} devices, the system has {}", \
