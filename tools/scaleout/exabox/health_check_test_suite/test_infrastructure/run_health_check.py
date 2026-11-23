@@ -77,9 +77,10 @@ LAUNCH_MODES = ("slurm", "orchestration")
 
 # Expiry kills the suite before it writes diag_report.json, so these sit well
 # above a clean run: weekly runs the GDDR ACT screen twice (~21 min), and a
-# clean full run measured 66 min.
+# clean full run measured 66 min before the galaxy load (about 30 min at its
+# default length) joined it. A longer --mode needs --timeout-minutes.
 DEFAULT_TIMEOUT_MINUTES = 30
-TIER_TIMEOUT_MINUTES = {"weekly": 75, "deploy": 75, "full": 120}
+TIER_TIMEOUT_MINUTES = {"weekly": 75, "deploy": 75, "full": 150}
 
 
 # ---------------------------------------------------------------------------
@@ -110,7 +111,6 @@ def parse_args() -> argparse.Namespace:
             "daily",
             "weekly",
             "full",
-            "galaxy",
             "pre_bmc_reboot",
             "post_bmc_reboot",
             "light",
