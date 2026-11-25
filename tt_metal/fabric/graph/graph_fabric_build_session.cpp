@@ -158,19 +158,10 @@ GraphFabricBuildSession::GraphFabricBuildSession(FabricContext& fabric_context) 
             perimeter_.size(),
             down,
             domain_ports.size());
-        // a landing feeds its own plane's routers: none on a plane where the chip has other routers but none there (a
-        // chip without routers is its whole domain: a landing only delivers)
-        std::map<FabricNodeId, std::set<uint32_t>> planes;
-        for (const auto& p : ports) {
-            planes[p.node].insert(p.plane);
-        }
-        // a down link keeps its router (it relays, #65596) where its plane has routers on the chip
-        std::vector<PerimeterPort> with_routers;
-        std::copy_if(perimeter_.begin(), perimeter_.end(), std::back_inserter(with_routers), [&](const auto& p) {
-            const auto it = planes.find(p.node);
-            return it == planes.end() || it->second.contains(p.plane);
-        });
-        const auto open_ports = ports_from_perimeter(with_routers);
+        // every perimeter port keeps its router, a down one relaying (#65596): one landing on a plane without routers on
+        // its chip is an aux router, which an owning router on the side splits onto (#65598) and which lands only its own
+        // chip's traffic (#65599)
+        const auto open_ports = ports_from_perimeter(perimeter_);
         std::set<std::tuple<FabricNodeId, RoutingDirection, uint32_t>> routed;
         for (const auto& p : open_ports) {
             routed.emplace(p.node, *p.direction, p.plane);
