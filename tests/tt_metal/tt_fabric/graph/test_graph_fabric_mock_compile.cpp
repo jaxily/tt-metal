@@ -127,7 +127,12 @@ protected:
 };
 
 TEST_F(GraphFabricInterDomain, PerimeterLeavesTheDomain) {
-    SetFabricConfig(FabricConfig::FABRIC_2D, FabricReliabilityMode::RELAXED_SYSTEM_HEALTH_SETUP_MODE);
+    // TT_FABRIC_ROUTING_PLANES=<n> routes on fewer planes than there are links (scenario 3's split side)
+    const char* planes = std::getenv("TT_FABRIC_ROUTING_PLANES");
+    SetFabricConfig(
+        FabricConfig::FABRIC_2D,
+        FabricReliabilityMode::RELAXED_SYSTEM_HEALTH_SETUP_MODE,
+        planes ? std::optional<uint8_t>(static_cast<uint8_t>(std::stoul(planes))) : std::nullopt);
     using namespace tt::tt_metal::distributed;
     auto mesh = MeshDevice::create(MeshDeviceConfig(SystemMesh::instance().shape()));
 
