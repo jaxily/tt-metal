@@ -1,0 +1,99 @@
+---
+# PR Gate SFPU ULP check on one card per architecture; HEAD is diffed against HEAD^1 (the queue base on a merge-queue entry).
+# The llk-ci image sets GITHUB_ACTIONS=true; the check runs with it unset for its local mode.
+# Gaps against GitHub:
+# - No PR labels reach the job: a budget raise with ulp-budget-raise-approved fails here.
+# - Local mode (GITHUB_ACTIONS unset) diffs HEAD against HEAD^1, so on a multi-commit pull/N/head earlier commits' SFPU changes are missed (GitHub diffs against the merge base).
+jobs:
+  - id: llk-sfpu-ulp-p150b
+    name: LLK SFPU ULP check p150b
+    description: Run the PR Gate SFPU ULP check (blackhole) on one p150b
+    timeout: 35m
+    runs-on:
+      kubernetes:
+        os: linux
+        arch: amd64
+        image:
+          from-job: llk-ci-image
+          image: llk-ci
+        accelerator:
+          type: p150b
+          count: 1
+        resources:
+          requests:
+            cpu: '16'
+            memory: 32Gi
+            ephemeral-storage: 30Gi
+          limits:
+            cpu: '16'
+            memory: 32Gi
+            ephemeral-storage: 30Gi
+    env:
+      # Steps get HOME=/, unwritable, and the image sets none (torrentci#3936).
+      - name: HOME
+        value: /tmp/home
+      - name: CHIP_ARCH
+        value: blackhole
+    steps:
+      - id: setup
+        kind: shell
+        shell:
+          run:
+            - mkdir -p "$HOME"
+            # /workspace is a 9p share, about 3x slower for kernel builds (torrentci#2327); a shared clone also keeps HEAD^1 reachable.
+            - git clone -q --shared "$PWD" /tmp/ws
+      - id: ulp-check
+        kind: shell
+        # A full sweep is two whole-sweep builds plus the card run (6 to 7.5 min measured on a cold VM-path build).
+        timeout: 30m
+        shell:
+          run:
+            - >-
+              cd /tmp/ws/tt_metal/tt-llk;
+              env -u GITHUB_ACTIONS ./tests/run_sfpu_ulp_pr_check.sh
+  - id: llk-sfpu-ulp-n150
+    name: LLK SFPU ULP check n150
+    description: Run the PR Gate SFPU ULP check (wormhole) on one n150
+    timeout: 35m
+    runs-on:
+      kubernetes:
+        os: linux
+        arch: amd64
+        image:
+          from-job: llk-ci-image
+          image: llk-ci
+        accelerator:
+          type: n150
+          count: 1
+        resources:
+          requests:
+            cpu: '16'
+            memory: 32Gi
+            ephemeral-storage: 30Gi
+          limits:
+            cpu: '16'
+            memory: 32Gi
+            ephemeral-storage: 30Gi
+    env:
+      # Steps get HOME=/, unwritable, and the image sets none (torrentci#3936).
+      - name: HOME
+        value: /tmp/home
+      - name: CHIP_ARCH
+        value: wormhole
+    steps:
+      - id: setup
+        kind: shell
+        shell:
+          run:
+            - mkdir -p "$HOME"
+            # /workspace is a 9p share, about 3x slower for kernel builds (torrentci#2327); a shared clone also keeps HEAD^1 reachable.
+            - git clone -q --shared "$PWD" /tmp/ws
+      - id: ulp-check
+        kind: shell
+        # A full sweep is two whole-sweep builds plus the card run (6 to 7.5 min measured on a cold VM-path build).
+        timeout: 30m
+        shell:
+          run:
+            - >-
+              cd /tmp/ws/tt_metal/tt-llk;
+              env -u GITHUB_ACTIONS ./tests/run_sfpu_ulp_pr_check.sh
