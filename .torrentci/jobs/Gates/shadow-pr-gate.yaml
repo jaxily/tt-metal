@@ -56,3 +56,8 @@ dashboards:
       - job: train-smoke-p150b-asan
         when:
           changed: [tt-train, image]
+      # code-analysis's Clang Tidy (Full).
+      - job: clang-tidy
+        when:
+          changed: [clang-tidy-source, cmake-raw, clang-tidy-config, llk-wormhole, llk-blackhole, llk-common, llk-sfpi,
+                    submodule, clang-tidy-key-workflow, image]
