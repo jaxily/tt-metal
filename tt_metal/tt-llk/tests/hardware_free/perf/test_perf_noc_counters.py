@@ -254,24 +254,24 @@ def test_tracy_decoder_quasar_has_one_noc():
 
 
 def test_pair_layout_matches_the_firmware_header():
-    path = (
-        Path(__file__).resolve().parents[4]
-        / "hw"
-        / "inc"
-        / "internal"
-        / "profiler"
-        / "noc_counters.hpp"
+    profiler = (
+        Path(__file__).resolve().parents[4] / "hw" / "inc" / "internal" / "profiler"
     )
-    if not path.is_file():
+    emit = profiler / "tile_counter_markers.hpp"
+    capture = profiler / "noc_counters.hpp"
+    if not emit.is_file() or not capture.is_file():
         pytest.skip("not inside a tt-metal checkout")
-    text = path.read_text()
+    text = emit.read_text()
     # put_ts_data takes the high payload word before the low one; each reads the counter of its index.
-    high = re.search(r"const \w+ hi = read_counter\(2 \* k( \+ 1)?\)", text)
-    low = re.search(r"const \w+ lo = read_counter\(2 \* k( \+ 1)?\)", text)
+    high = re.search(
+        r"const \w+ hi = 2 \* k \+ 1 < total \? value\(2 \* k( \+ 1)?\)", text
+    )
+    low = re.search(r"const \w+ lo = value\(2 \* k( \+ 1)?\)", text)
     assert high and low
+    assert re.search(r"put_ts_data\(w, stamp, pair_id_base \+ k, hi, lo\)", text)
     assert re.search(
-        r"put_ts_data\(w, stamp, NOC_COUNTERS_PAIR_PROFILER_ID_BASE \+ k, hi, lo\)",
-        text,
+        r"NOC_COUNTERS_HEADER_PROFILER_ID,\s*NOC_COUNTERS_PAIR_PROFILER_ID_BASE,\s*llk::perf::noc::NIU_NOCS,\s*kGroups,\s*kTotal,",
+        capture.read_text(),
     )
     offsets = {"high": 1 if high.group(1) else 0, "low": 1 if low.group(1) else 0}
     launch = noc_counters.unpack_launch(0, {0: (0xBBBB << 32) | 0xAAAA})
