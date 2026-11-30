@@ -181,7 +181,7 @@ def _parse_llama(tc: dict) -> LlamaSpec:
     return spec
 
 
-def _build_llama(cfg: ModelConfig, use_tp: bool) -> Model:
+def _build_llama(cfg: ModelConfig, use_tp: bool, use_cp: bool = False) -> Model:
     assert isinstance(cfg.spec, LlamaSpec)
     spec = cfg.spec
     if spec.num_groups <= 0:
@@ -210,6 +210,7 @@ def _build_llama(cfg: ModelConfig, use_tp: bool) -> Model:
             ),
             use_tp=use_tp,
             embedding_placement=spec.embedding_placement,
+            use_cp=use_cp,
         )
     )
 
@@ -387,7 +388,7 @@ def parse_model_config(yaml_config: dict) -> ModelConfig:
     return cfg
 
 
-def create_model(cfg: ModelConfig, use_tp: bool = False) -> Model:
+def create_model(cfg: ModelConfig, use_tp: bool = False, use_cp: bool = False) -> Model:
     """Dispatch on `cfg.model_type` to the registered builder.
 
     `cfg.vocab_size` is the raw (unpadded) vocab; each builder tile-pads it to a 32-multiple
@@ -396,10 +397,16 @@ def create_model(cfg: ModelConfig, use_tp: bool = False) -> Model:
     adapter = MODEL_ADAPTERS.get(cfg.model_type)
     if adapter is None:
         raise ValueError(f"Unsupported model type: {cfg.model_type}")
+    if use_cp:
+        if cfg.model_type != "llama":
+            raise NotImplementedError(f"Context parallelism is supported for llama only, not {cfg.model_type}")
+        return _build_llama(cfg, use_tp, use_cp=True)
     return adapter.build(cfg, use_tp)
 
 
-def instantiate_model_from_config(cfg: ModelConfig, lazy_init: bool, *, use_tp: bool = False) -> Model:
+def instantiate_model_from_config(
+    cfg: ModelConfig, lazy_init: bool, *, use_tp: bool = False, use_cp: bool = False
+) -> Model:
     """Create the model, deferring Parameter allocation when ``lazy_init`` is True.
 
     With ``lazy_init`` the returned model holds ``TensorMetadata`` for every parameter; the caller
@@ -409,5 +416,5 @@ def instantiate_model_from_config(cfg: ModelConfig, lazy_init: bool, *, use_tp: 
     """
     if lazy_init:
         with ttml.lazy_init():
-            return create_model(cfg, use_tp=use_tp)
-    return create_model(cfg, use_tp=use_tp)
+            return create_model(cfg, use_tp=use_tp, use_cp=use_cp)
+    return create_model(cfg, use_tp=use_tp, use_cp=use_cp)

@@ -608,12 +608,13 @@ class SFTTrainer:
     def _resolve_grad_sync_axes() -> tuple[str, ...]:
         """Mesh axes to all-reduce gradients across each step.
 
-        The subset of ``("dp", "fsdp")`` present on the active mesh with size > 1; empty otherwise
+        The subset of ``("dp", "fsdp", "cp")`` present on the active mesh with size > 1; empty otherwise
         (single device / TP-only). FSDP-sharded params are skipped per-axis by ``ttml.sync_gradients``
         (``fully_shard``'s backward hooks already reduce-scattered them), so this covers DDP, the dp axis
-        of HSDP, and non-sharded params on the fsdp axis.
+        of HSDP, non-sharded params on the fsdp axis, and the cp axis, where each device holds the gradients of
+        its own sequence shard.
         """
         mesh = ttml.maybe_mesh()
         if mesh is None:
             return ()
-        return tuple(name for name in ("dp", "fsdp") if mesh.has_axis(name) and mesh.axis_size(name) > 1)
+        return tuple(name for name in ("dp", "fsdp", "cp") if mesh.has_axis(name) and mesh.axis_size(name) > 1)
