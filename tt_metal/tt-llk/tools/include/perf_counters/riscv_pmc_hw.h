@@ -91,8 +91,7 @@ __attribute__((always_inline)) inline Reference reference()
     return Reference {read_csr<CSR_MCYCLE>(), read_csr<CSR_MINSTRET>()};
 }
 
-// The two counters and the mcycle and minstret deltas (modulo 2^32), read last so the window ends late. Out parameters
-// because a struct result stays in memory in the firmware build.
+// The two counters and the mcycle and minstret deltas (modulo 2^32), read last so the window ends late.
 __attribute__((always_inline)) inline void sample(
     const Reference& start, std::uint32_t& pmc3, std::uint32_t& pmc4, std::uint32_t& cycles, std::uint32_t& instret)
 {
