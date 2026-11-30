@@ -56,6 +56,7 @@ def main():
     p.add_argument("--arch", default="blackhole", choices=("blackhole", "wormhole"))
     p.add_argument("--binary", required=True)
     args = p.parse_args()
+    c.require_idle_cards()
     arch, test = args.arch, TEST
 
     work = Path(tempfile.mkdtemp(prefix="eth_validate_"))
@@ -100,14 +101,15 @@ def main():
     for prog in programs:
         for core, t in sorted(prog.cores.items()):
             print(
-                f"program {prog.program} device {prog.device} core {core} ch {t.channel}: tx {t.tx_bytes} B "
-                f"rx {t.rx_bytes} B resends {t.get('TXQ_RESEND_CNT')} drops {t.get('RXQ_PKT_DROP_CNT')} "
+                f"program {prog.program} device {prog.device} core {core} ch {t.channel}: tx {t.tx_wire_bytes} B "
+                f"rx {t.rx_wire_bytes} B resends {t.get('TXQ_RESEND_CNT')} drops {t.get('RXQ_PKT_DROP_CNT')} "
                 f"pkt_end tx {t.get('TXQ_PKT_END_CNT')} rx {t.get('RXQ_PKT_END_CNT')} words {t.get('TXQ_WORD_CNT')}"
             )
-    senders = [p for p in programs if p.tx_bytes > 0]
+    senders = [p for p in programs if p.tx_wire_bytes > 0]
     check(len(senders) >= 4, f"{len(senders)} programs with sender bytes (>= 4)")
     check(
-        sum(p.rx_bytes for p in programs) > 0, "receiver bytes seen in program windows"
+        sum(p.rx_wire_bytes for p in programs) > 0,
+        "receiver bytes seen in program windows",
     )
     check(all(p.drops == 0 for p in programs), "no drops")
     # A healthy link retransmits now and then, so resends are reported, not failed.
@@ -115,15 +117,15 @@ def main():
     check(not any(p.reset for p in programs), "no counter reset flagged")
 
     if run.is_file():
-        runs = eth_counters.per_run(eth_counters.read_run(run), arch)
+        runs = eth_counters.per_run(eth_counters.read_run(run), arch, rate)
         for r in runs:
             print(
-                f"run {r.seq} device {r.device}: tx {r.tx_bytes} B rx {r.rx_bytes} B in {r.elapsed_ns * 1e-9:.1f} s"
+                f"run {r.seq} device {r.device}: tx {r.tx_wire_bytes} B rx {r.rx_wire_bytes} B in {r.elapsed_ns * 1e-9:.1f} s"
             )
-            program_tx = sum(p.tx_bytes for p in programs if p.device == r.device)
+            program_tx = sum(p.tx_wire_bytes for p in programs if p.device == r.device)
             check(
-                r.tx_bytes >= program_tx,
-                f"device {r.device}: run tx {r.tx_bytes} >= program tx {program_tx}",
+                r.tx_wire_bytes >= program_tx,
+                f"device {r.device}: run tx {r.tx_wire_bytes} >= program tx {program_tx}",
             )
     print(f"work directory kept: {work}")
     raise SystemExit(0 if ok else 1)

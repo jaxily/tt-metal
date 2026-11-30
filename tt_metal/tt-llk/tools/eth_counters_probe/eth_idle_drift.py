@@ -37,10 +37,8 @@ def main():
     )
     p.add_argument("--seconds", type=float, default=20.0)
     p.add_argument("--interval", type=float, default=0.5)
-    p.add_argument("--device", default=c.default_device_path())
     args = p.parse_args()
-    if c.card_busy(args.device):
-        c.fail(f"{args.device} is open by another process; not running")
+    c.require_idle_cards()
 
     cards = c.Cards()
     ok = True

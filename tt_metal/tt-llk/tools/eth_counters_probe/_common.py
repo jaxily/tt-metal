@@ -5,6 +5,7 @@
 tt-llk tables, card busy check. Nothing here writes a device register or L1.
 """
 
+import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -14,52 +15,39 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 from tt_llk_perf import headers  # noqa: E402
 
 BLACKHOLE_PCS_STATUS = 0xFFB9800C
-BLACKHOLE_ERR_STAT = 0xFFB980D8
-MAC_TX_CFG = 0xFFBA2200
-MAC_RX_CFG = 0xFFBA2400
 FAILED_READ = 0xFFFFFFFF
 
 
-def card_busy(device_path):
-    """True when another process has the device node open."""
-    target = os.path.realpath(device_path)
-    me = str(os.getpid())
-    for pid in os.listdir("/proc"):
-        if not pid.isdigit() or pid == me:
-            continue
-        fd_dir = os.path.join("/proc", pid, "fd")
-        try:
-            fds = os.listdir(fd_dir)
-        except OSError:
-            continue
-        for fd in fds:
-            try:
-                if os.path.realpath(os.path.join(fd_dir, fd)) == target:
-                    return True
-            except OSError:
-                continue
-    return False
+def _dram_probe_helpers():
+    """The card busy check, executable check and fail of the DRAM probe, which has the same needs."""
+    path = Path(__file__).resolve().parents[1] / "dram_counters_probe" / "_common.py"
+    spec = importlib.util.spec_from_file_location("dram_probe_common", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-def executable(path):
-    """Absolute path of an existing executable file, or exit."""
-    resolved = Path(path).resolve()
-    if not resolved.is_file() or not os.access(resolved, os.X_OK):
-        raise SystemExit(f"not an executable file: {path}")
-    return str(resolved)
+_dram = _dram_probe_helpers()
+card_busy = _dram.card_busy
+executable = _dram.executable
+fail = _dram.fail
 
 
-def default_device_path():
-    return os.environ.get("TT_DEVICE_PATH", "/dev/tenstorrent/1")
-
-
-def fail(msg):
-    print(msg, file=sys.stderr)
-    raise SystemExit(2)
+def require_idle_cards():
+    """Exits when any card has its device node open: exalens and the unit test open every card of the system."""
+    nodes = sorted(
+        os.path.join("/dev/tenstorrent", n)
+        for n in os.listdir("/dev/tenstorrent")
+        if n.isdigit()
+    )
+    busy = [node for node in nodes if card_busy(node)]
+    if busy:
+        fail(f"open by another process, not running: {', '.join(busy)}")
 
 
 class Cards:
-    """Every ethernet core of every chip exalens sees, read through exalens with its safe mode on."""
+    """Every ethernet core of every chip exalens sees, read through exalens with its safe mode on. Call
+    require_idle_cards() first: exalens opens all cards."""
 
     def __init__(self):
         from ttexalens.tt_exalens_init import init_ttexalens
