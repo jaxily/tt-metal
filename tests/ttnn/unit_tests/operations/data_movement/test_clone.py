@@ -662,17 +662,25 @@ def test_clone_docstring_supported_inputs(dtype, layout, input_buffer_type, outp
     [
         (ttnn.bfloat16, ttnn.float32),
         (ttnn.float32, ttnn.bfloat16),
+        (ttnn.bfloat8_b, ttnn.float32),
+        (ttnn.bfloat4_b, ttnn.bfloat16),
         (ttnn.int32, ttnn.uint32),
         (ttnn.uint32, ttnn.int32),
+        (ttnn.uint8, ttnn.int32),
+        (ttnn.uint8, ttnn.uint32),
     ],
 )
 def test_clone_docstring_dtype_conversion(input_dtype, output_dtype, device):
-    """A TILE input converts between two float dtypes, or between INT32 and UINT32, as the ttnn.clone docstring
-    allows. Float values are exact in BFLOAT16, and integer values fit both INT32 and UINT32. The docstring says a
+    """A TILE input converts between two float dtypes, or between the integer dtypes the ttnn.clone docstring
+    allows. Float values are exact in the output dtype, and integer values fit both dtypes. The docstring says a
     float conversion turns NaN into infinity and -0.0 into 0.0, so floats leave out NaN and zeros compare by value."""
-    is_float = input_dtype in (ttnn.bfloat16, ttnn.float32)
-    if is_float:
+    is_float = input_dtype in (ttnn.bfloat16, ttnn.float32, ttnn.bfloat8_b, ttnn.bfloat4_b)
+    if input_dtype in (ttnn.bfloat16, ttnn.float32):
         x = full_range_input((2, 30, 40), ttnn.bfloat16, nan=False).to(torch.float32)
+    elif is_float:
+        x = full_range_input((2, 30, 40), input_dtype)
+    elif input_dtype == ttnn.uint8:
+        x = full_range_input((2, 30, 40), ttnn.uint8)
     else:
         x = torch.randint(0, 2**31, (2, 30, 40), dtype=torch.int64)
         x = x.to(torch.int32 if input_dtype == ttnn.int32 else torch.uint32)

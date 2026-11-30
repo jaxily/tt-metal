@@ -20,7 +20,7 @@ void bind_clone_operation(nb::module_& mod) {
 
         Keyword Args:
             dtype (ttnn.DataType, optional): the data type of the output tensor. Defaults to `None`, which keeps the input's data type.
-            memory_config (ttnn.MemoryConfig, optional): Memory configuration for the output tensor. Defaults to `None`, which uses the input tensor's memory configuration.
+            memory_config (ttnn.MemoryConfig, optional): the memory configuration of the output tensor. Defaults to `None`, which uses the input tensor's memory configuration.
             compute_kernel_config (ttnn.ComputeKernelConfig, optional): the configuration for the compute kernel that converts the data type. Defaults to `None`.
             sub_core_grids (ttnn.CoreRangeSet, optional): cores to run on for interleaved tensors. Defaults to `None`, which uses all cores.
 
@@ -35,14 +35,16 @@ void bind_clone_operation(nb::module_& mod) {
 
                * - Dtypes
                  - Layouts
-               * - BFLOAT16, FLOAT32, INT32, UINT32
+               * - BFLOAT16, FLOAT32, INT32, UINT32, UINT16, UINT8
                  - TILE, ROW_MAJOR
-               * - BFLOAT8_B
+               * - BFLOAT8_B, BFLOAT4_B
                  - TILE
 
-            Converting the data type needs a TILE input. Converting between an integer dtype (``INT32`` or ``UINT32``)
-            and a float dtype is not supported: it is not rejected, but gives wrong values. Converting between float
-            dtypes turns NaN into infinity and -0.0 into 0.0.
+            Converting the data type needs a TILE input. Conversions between float dtypes are supported, and turn NaN
+            into infinity and -0.0 into 0.0. With an integer dtype on either side, only ``INT32`` to ``UINT32``,
+            ``UINT32`` to ``INT32``, and ``UINT8`` to ``INT32`` or ``UINT32`` are supported. Any other conversion to
+            or from an integer dtype, such as between an integer and a float dtype or to or from ``UINT16``, is not
+            rejected, but gives wrong values.
 
         Memory Support:
             - Interleaved: DRAM and L1
