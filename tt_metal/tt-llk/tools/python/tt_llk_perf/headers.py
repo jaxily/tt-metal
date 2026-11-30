@@ -658,6 +658,7 @@ class EthLayout(NamedTuple):
     num_rxq: int
     txq_word_bytes: int
     rxq_word_bytes: int
+    link_mbytes_per_second: int
 
 
 def eth_counter_names(include_dir=None) -> List[str]:
@@ -734,6 +735,19 @@ def eth_l1_table(arch, include_dir=None) -> List[EthL1Entry]:
             f"l1_counters: parsed {len(entries)} entries but the array declares {size}"
         )
     return entries
+
+
+def eth_capture_constants(include_dir=None) -> Dict[str, object]:
+    """File names, CSV headers and flag bits of the tt-metal ethernet capture, from eth_counters_types.h."""
+    text = _strip_comments(
+        (find_include_dir(include_dir) / "eth_counters_types.h").read_text()
+    )
+    out: Dict[str, object] = {
+        name: "".join(re.findall(r'"([^"]*)"', value))
+        for name, value in _DRAM_STRING.findall(text)
+    }
+    out.update({name: 1 << int(bit) for name, bit in _DRAM_FLAG.findall(text)})
+    return out
 
 
 def eth_layout(arch, include_dir=None) -> EthLayout:

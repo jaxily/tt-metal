@@ -9,18 +9,13 @@
 
 #include "perf_counters/eth_counters_types.h"
 
-// Blackhole ethernet core counters. Include through perf_counters/eth_counters_inventory.h.
-// Three TX and three RX queues, 0x1000 apart: TX queues from 0xFFB90000, RX queues from 0xFFB94000. One TXQ_WORD_CNT
-// tick is 96 bytes on the wire (a keepalive is one tick) and one RXQ_WORD_CNT tick is 96 bytes by the register
-// description. RXQ_BYTE_CNT counts payload bytes written to L1.
-// The L1 values are the live status the base firmware refreshes about once a second from the MAC/PCS block
-// (boot_results_t::eth_live_status at 0x7CE00), low word first; the queue counts there are 64-bit copies of the queue
-// registers. Ethernet firmware 1.5.0 and newer writes them.
+// Blackhole ethernet core counters, see docs/performance_counters/eth_counters.md. Include through
+// perf_counters/eth_counters_inventory.h.
 
 namespace llk::perf::eth::blackhole
 {
 
-inline constexpr Layout layout = {0xFFB90000u, 0xFFB94000u, 0x1000u, 3u, 3u, 96u, 96u};
+inline constexpr Layout layout = {0xFFB90000u, 0xFFB94000u, 0x1000u, 3u, 3u, 96u, 96u, 50000u};
 
 inline constexpr std::array<QueueEntry, 5> tx_queue_counters = {{
     {EthCounter::TXQ_TRANSFER_CNT, 0x30},

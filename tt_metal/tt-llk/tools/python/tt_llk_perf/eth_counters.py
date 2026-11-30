@@ -2,8 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """Decoder of the metal profiler's ethernet counter logs (eth_traffic.csv, eth_run.csv and eth_idle.csv).
-Counter names, word sizes and which counters are registers come from tools/include/perf_counters/eth_counters_*.h
-through headers.py.
+File names, flag bits, counter names, word sizes and which counters are registers come from
+tools/include/perf_counters/eth_counters_*.h through headers.py.
+
+Byte numbers are wire bytes: queue words times the word size, so headers, padding and keepalives are included and a
+Blackhole keepalive or a packet of up to 64 B of payload is one 96 B word. They measure link occupancy, not payload.
 """
 
 import csv
@@ -12,12 +15,16 @@ from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 from . import headers
 
-TRAFFIC_LOG = "eth_traffic.csv"
-RUN_LOG = "eth_run.csv"
-IDLE_LOG = "eth_idle.csv"
-FLAG_OVERLAPPED = 1
-FLAG_RESET = 2
-FLAG_STALE = 4
+_CAPTURE = headers.eth_capture_constants()
+TRAFFIC_LOG = _CAPTURE["TRAFFIC_LOG"]
+RUN_LOG = _CAPTURE["RUN_LOG"]
+IDLE_LOG = _CAPTURE["IDLE_LOG"]
+FLAG_OVERLAPPED = _CAPTURE["FLAG_OVERLAPPED"]
+FLAG_RESET = _CAPTURE["FLAG_RESET"]
+FLAG_STALE = _CAPTURE["FLAG_STALE"]
+FLAG_NOT_FINISHED = _CAPTURE["FLAG_NOT_FINISHED"]
+FLAG_WRAP_RISK = _CAPTURE["FLAG_WRAP_RISK"]
+FLAG_FW_UNCHECKED = _CAPTURE["FLAG_FW_UNCHECKED"]
 NO_QUEUE = headers.NO_QUEUE
 
 
@@ -88,8 +95,8 @@ class CoreTraffic(NamedTuple):
     channel: int
     counters: Dict[str, int]  # name -> sum over queues
     queues: Dict[Tuple[str, int], int]  # (name, queue) -> count
-    tx_bytes: int
-    rx_bytes: int
+    tx_wire_bytes: int
+    rx_wire_bytes: int
 
     def get(self, name: str) -> int:
         return self.counters.get(name, 0)
@@ -102,8 +109,8 @@ class ProgramTraffic(NamedTuple):
     flags: int
     elapsed_ns: int
     cores: Dict[Tuple[int, int], CoreTraffic]
-    tx_bytes: int
-    rx_bytes: int
+    tx_wire_bytes: int
+    rx_wire_bytes: int
 
     @property
     def overlapped(self) -> bool:
@@ -119,12 +126,27 @@ class ProgramTraffic(NamedTuple):
         return bool(self.flags & FLAG_STALE)
 
     @property
-    def tx_gbps(self) -> float:
-        return self.tx_bytes / self.elapsed_ns if self.elapsed_ns else 0.0
+    def not_finished(self) -> bool:
+        """Nobody waited for the program; its rows were written when the device closed."""
+        return bool(self.flags & FLAG_NOT_FINISHED)
 
     @property
-    def rx_gbps(self) -> float:
-        return self.rx_bytes / self.elapsed_ns if self.elapsed_ns else 0.0
+    def wrap_risk(self) -> bool:
+        """The window was long enough for a 32-bit queue register to go round more than once; counts are lower bounds."""
+        return bool(self.flags & FLAG_WRAP_RISK)
+
+    @property
+    def fw_unchecked(self) -> bool:
+        """The arch has no poll counter, so the firmware link rows cannot be checked for staleness."""
+        return bool(self.flags & FLAG_FW_UNCHECKED)
+
+    @property
+    def tx_wire_gbps(self) -> float:
+        return self.tx_wire_bytes / self.elapsed_ns if self.elapsed_ns else 0.0
+
+    @property
+    def rx_wire_gbps(self) -> float:
+        return self.rx_wire_bytes / self.elapsed_ns if self.elapsed_ns else 0.0
 
     @property
     def resends(self) -> int:
@@ -176,8 +198,8 @@ def per_program(
     include_dir=None,
 ) -> List[ProgramTraffic]:
     """One entry per program launch, in launch order, with the idle rate of the live queue registers taken off when
-    given. Bytes are queue words times the arch word size, summed over queues. The values read from base firmware L1
-    are refreshed about once a second: they are exact only over windows of several seconds.
+    given. Wire bytes are queue words times the arch word size, summed over queues. The values read from base firmware
+    L1 are refreshed about once a second: they are exact only over windows of several seconds.
     """
     layout = headers.eth_layout(arch, include_dir)
     if layout.txq_word_bytes == 0:
@@ -198,15 +220,22 @@ def per_program(
                 first.flags,
                 first.elapsed_ns,
                 cores,
-                sum(c.tx_bytes for c in cores.values()),
-                sum(c.rx_bytes for c in cores.values()),
+                sum(c.tx_wire_bytes for c in cores.values()),
+                sum(c.rx_wire_bytes for c in cores.values()),
             )
         )
     return result
 
 
-def per_run(rows: Iterable[Row], arch, include_dir=None) -> List[ProgramTraffic]:
-    """One entry per device open to close in eth_run.csv, as a ProgramTraffic with program -1 and seq the run id."""
+def per_run(
+    rows: Iterable[Row],
+    arch,
+    idle: Optional[Dict[tuple, float]] = None,
+    include_dir=None,
+) -> List[ProgramTraffic]:
+    """One entry per device open to close in eth_run.csv, as a ProgramTraffic with program -1 and seq the run id. The
+    idle rate, when given, is taken off like in per_program, so keepalive traffic is not part of a run total.
+    """
     layout = headers.eth_layout(arch, include_dir)
     if layout.txq_word_bytes == 0:
         raise ValueError(f"arch {arch!r} has no known ethernet counter map")
@@ -217,7 +246,7 @@ def per_run(rows: Iterable[Row], arch, include_dir=None) -> List[ProgramTraffic]
     out = []
     for (device, run), group in sorted(by_run.items()):
         first = group[0]
-        cores = _summarize(group, arch, None, registers, include_dir)
+        cores = _summarize(group, arch, idle, registers, include_dir)
         out.append(
             ProgramTraffic(
                 device,
@@ -226,8 +255,8 @@ def per_run(rows: Iterable[Row], arch, include_dir=None) -> List[ProgramTraffic]
                 first.flags,
                 first.elapsed_ns,
                 cores,
-                sum(c.tx_bytes for c in cores.values()),
-                sum(c.rx_bytes for c in cores.values()),
+                sum(c.tx_wire_bytes for c in cores.values()),
+                sum(c.rx_wire_bytes for c in cores.values()),
             )
         )
     return out
@@ -235,12 +264,12 @@ def per_run(rows: Iterable[Row], arch, include_dir=None) -> List[ProgramTraffic]
 
 def format_table(programs: List[ProgramTraffic]) -> str:
     lines = [
-        "device program seq   tx_bytes   rx_bytes  elapsed_us  tx_GB/s  rx_GB/s  resends  drops  flags"
+        "device program seq  tx_wire_B  rx_wire_B  elapsed_us  tx_wire_GB/s  rx_wire_GB/s  resends  drops  flags"
     ]
     for p in programs:
         lines.append(
-            f"{p.device:6d} {p.program:7d} {p.seq:3d} {p.tx_bytes:10d} {p.rx_bytes:10d} "
-            f"{p.elapsed_ns / 1e3:11.1f} {p.tx_gbps:8.2f} {p.rx_gbps:8.2f} {p.resends:8d} {p.drops:6d}  {p.flags}"
+            f"{p.device:6d} {p.program:7d} {p.seq:3d} {p.tx_wire_bytes:10d} {p.rx_wire_bytes:10d} "
+            f"{p.elapsed_ns / 1e3:11.1f} {p.tx_wire_gbps:13.2f} {p.rx_wire_gbps:13.2f} {p.resends:8d} {p.drops:6d}  {p.flags}"
         )
     return "\n".join(lines)
 
@@ -261,19 +290,17 @@ def main(argv=None) -> int:
     )
     args = parser.parse_args(argv)
     log_dir = Path(args.log_dir)
+    idle_path = log_dir / IDLE_LOG
+    idle = read_idle(idle_path) if idle_path.is_file() and not args.no_idle else None
     traffic = log_dir / TRAFFIC_LOG
     if traffic.is_file():
-        idle_path = log_dir / IDLE_LOG
-        idle = (
-            read_idle(idle_path) if idle_path.is_file() and not args.no_idle else None
-        )
         print(format_table(per_program(read_traffic(traffic), args.arch, idle)))
     run = log_dir / RUN_LOG
     if run.is_file():
-        print("device run  tx_bytes  rx_bytes  elapsed_s  resends  drops")
-        for p in per_run(read_run(run), args.arch):
+        print("device run  tx_wire_B  rx_wire_B  elapsed_s  resends  drops  flags")
+        for p in per_run(read_run(run), args.arch, idle):
             print(
-                f"{p.device:6d} {p.seq:3d} {p.tx_bytes:9d} {p.rx_bytes:9d} {p.elapsed_ns * 1e-9:10.1f} {p.resends:8d} {p.drops:6d}"
+                f"{p.device:6d} {p.seq:3d} {p.tx_wire_bytes:10d} {p.rx_wire_bytes:10d} {p.elapsed_ns * 1e-9:10.1f} {p.resends:8d} {p.drops:6d}  {p.flags}"
             )
     return 0
 

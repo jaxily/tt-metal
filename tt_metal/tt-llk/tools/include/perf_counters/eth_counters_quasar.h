@@ -15,7 +15,7 @@
 namespace llk::perf::eth::quasar
 {
 
-inline constexpr Layout layout = {0u, 0u, 0u, 0u, 0u, 0u, 0u};
+inline constexpr Layout layout = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
 
 inline constexpr std::array<QueueEntry, 0> tx_queue_counters = {};
 

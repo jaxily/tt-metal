@@ -9,16 +9,13 @@
 
 #include "perf_counters/eth_counters_types.h"
 
-// Wormhole ethernet core counters. Include through perf_counters/eth_counters_inventory.h.
-// Two TX and two RX queues, 0x1000 apart: TX queues from 0xFFB90000, RX queues from 0xFFB92000. One queue word is
-// 16 bytes (the MAC data path is 128 bits wide); host reads on an N300 moved with the traffic.
-// The base firmware keeps four values in L1, the 64-bit ones as high word, then low word; they exist on ethernet
-// firmware 6.14.0 and newer.
+// Wormhole ethernet core counters, see docs/performance_counters/eth_counters.md. Include through
+// perf_counters/eth_counters_inventory.h.
 
 namespace llk::perf::eth::wormhole
 {
 
-inline constexpr Layout layout = {0xFFB90000u, 0xFFB92000u, 0x1000u, 2u, 2u, 16u, 16u};
+inline constexpr Layout layout = {0xFFB90000u, 0xFFB92000u, 0x1000u, 2u, 2u, 16u, 16u, 12500u};
 
 inline constexpr std::array<QueueEntry, 5> tx_queue_counters = {{
     {EthCounter::TXQ_TRANSFER_CNT, 0x30},

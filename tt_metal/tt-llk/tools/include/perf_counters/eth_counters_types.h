@@ -28,7 +28,7 @@ enum class EthCounter : std::uint16_t
     RXQ_PKT_END_CNT,
     RXQ_PKT_DROP_CNT,
     RXQ_BYTE_CNT,
-    // Words the base firmware refreshes in L1 from the MAC/PCS block, 64-bit unless noted.
+    // Words the base firmware keeps in L1, 64-bit unless noted.
     FW_RETRAIN_COUNT,
     FW_LINK_FLAP_COUNT,
     FW_LINK_POLL_ALIVE_COUNT,
@@ -106,6 +106,23 @@ struct Layout
     std::uint32_t num_rxq;
     std::uint32_t txq_word_bytes; // bytes behind one TXQ_WORD_CNT tick
     std::uint32_t rxq_word_bytes; // bytes behind one RXQ_WORD_CNT tick
+    std::uint32_t link_mbytes_per_second; // nominal link rate, bounds how fast a counter can wrap
 };
+
+// Names the metal capture writes to the profiler log directory, their CSV headers and the bits of the flags column.
+// The Python decoder parses these lines, keep their form.
+inline constexpr const char TRAFFIC_LOG[]    = "eth_traffic.csv";
+inline constexpr const char RUN_LOG[]        = "eth_run.csv";
+inline constexpr const char IDLE_LOG[]       = "eth_idle.csv";
+inline constexpr const char TRAFFIC_HEADER[] = "device_id,program_id,launch_seq,flags,elapsed_ns,eth_x,eth_y,channel,counter,queue,delta";
+inline constexpr const char RUN_HEADER[]     = "device_id,run_id,flags,elapsed_ns,eth_x,eth_y,channel,counter,queue,delta";
+inline constexpr const char IDLE_HEADER[]    = "device_id,eth_x,eth_y,channel,counter,queue,counts_per_second";
+
+inline constexpr std::uint32_t FLAG_OVERLAPPED   = 1u << 0; // another program was in flight on the device
+inline constexpr std::uint32_t FLAG_RESET        = 1u << 1; // a 64-bit counter went down in the window, its row is dropped
+inline constexpr std::uint32_t FLAG_STALE        = 1u << 2; // the firmware link counters did not refresh in the window, their rows are dropped
+inline constexpr std::uint32_t FLAG_NOT_FINISHED = 1u << 3; // nobody waited for the program, closed when the device closed
+inline constexpr std::uint32_t FLAG_WRAP_RISK    = 1u << 4; // a 32-bit counter can have gone round more than once in the window
+inline constexpr std::uint32_t FLAG_FW_UNCHECKED = 1u << 5; // the arch has no poll counter, firmware link rows may be stale
 
 } // namespace llk::perf::eth

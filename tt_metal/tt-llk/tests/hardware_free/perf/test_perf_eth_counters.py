@@ -54,7 +54,7 @@ def test_quasar_tables_are_empty():
     assert headers.eth_tx_queue_table("quasar") == []
     assert headers.eth_rx_queue_table("quasar") == []
     assert headers.eth_l1_table("quasar") == []
-    assert headers.eth_layout("quasar") == (0, 0, 0, 0, 0, 0, 0)
+    assert headers.eth_layout("quasar") == (0, 0, 0, 0, 0, 0, 0, 0)
 
 
 def test_layouts():
@@ -66,6 +66,7 @@ def test_layouts():
         3,
         96,
         96,
+        50000,
     )
     assert headers.eth_layout("wormhole_b0") == (
         0xFFB90000,
@@ -75,6 +76,7 @@ def test_layouts():
         2,
         16,
         16,
+        12500,
     )
 
 
@@ -144,16 +146,16 @@ def test_per_program_converts_words_to_bytes_over_queues_and_cores():
         ((26, 25), "RXQ_PKT_DROP_CNT", 1, 1),
     )
     (p,) = eth_counters.per_program(rows, "blackhole")
-    assert p.tx_bytes == 150 * 96 and p.rx_bytes == 8 * 96
-    assert p.cores[(25, 25)].tx_bytes == 120 * 96
+    assert p.tx_wire_bytes == 150 * 96 and p.rx_wire_bytes == 8 * 96
+    assert p.cores[(25, 25)].tx_wire_bytes == 120 * 96
     assert p.cores[(25, 25)].queues[("TXQ_WORD_CNT", 1)] == 20
     assert p.resends == 2 and p.drops == 1
-    assert p.tx_gbps == pytest.approx(150 * 96 / 1_000_000)
+    assert p.tx_wire_gbps == pytest.approx(150 * 96 / 1_000_000)
 
 
 def test_wormhole_word_is_16_bytes():
     rows = _rows(((25, 17), "TXQ_WORD_CNT", 0, 10))
-    assert eth_counters.per_program(rows, "wormhole")[0].tx_bytes == 160
+    assert eth_counters.per_program(rows, "wormhole")[0].tx_wire_bytes == 160
 
 
 def test_idle_rate_applies_to_registers_only_and_clamps():
@@ -180,8 +182,8 @@ def test_launches_stay_separate_and_none_row_is_empty_program():
         ((-1, -1), "NONE", -1, 0), seq=1, program=1
     )
     first, second = eth_counters.per_program(rows, "blackhole")
-    assert first.tx_bytes == 384
-    assert second.tx_bytes == 0 and second.cores == {}
+    assert first.tx_wire_bytes == 384
+    assert second.tx_wire_bytes == 0 and second.cores == {}
 
 
 def test_flags_decode():
@@ -197,6 +199,44 @@ def test_stale_flag_decodes():
     rows = _rows(((25, 25), "TXQ_WORD_CNT", 0, 1), flags=eth_counters.FLAG_STALE)
     (p,) = eth_counters.per_program(rows, "blackhole")
     assert p.stale and not p.reset
+
+
+def test_not_finished_wrap_risk_and_unchecked_flags_decode():
+    flags = (
+        eth_counters.FLAG_NOT_FINISHED
+        | eth_counters.FLAG_WRAP_RISK
+        | eth_counters.FLAG_FW_UNCHECKED
+    )
+    rows = _rows(((25, 25), "TXQ_WORD_CNT", 0, 1), flags=flags)
+    (p,) = eth_counters.per_program(rows, "blackhole")
+    assert p.not_finished and p.wrap_risk and p.fw_unchecked and not p.stale
+
+
+def test_capture_constants_come_from_the_header():
+    constants = headers.eth_capture_constants()
+    assert eth_counters.TRAFFIC_LOG == "eth_traffic.csv"
+    assert eth_counters.RUN_LOG == "eth_run.csv"
+    flags = [v for k, v in constants.items() if k.startswith("FLAG_")]
+    assert len(flags) == len(set(flags)) == 6
+    assert constants["TRAFFIC_HEADER"].split(",")[:4] == [
+        "device_id",
+        "program_id",
+        "launch_seq",
+        "flags",
+    ]
+
+
+def test_run_total_takes_the_idle_rate_off():
+    rows = [
+        eth_counters.Row(
+            0, -1, 5, 0, 4_000_000_000, (25, 25), 3, "TXQ_WORD_CNT", 0, 500_000
+        )
+    ]
+    idle = {(0, (25, 25), "TXQ_WORD_CNT", 0): 100_000.0}
+    (run,) = eth_counters.per_run(rows, "blackhole", idle)
+    assert run.tx_wire_bytes == 100_000 * 96
+    (raw,) = eth_counters.per_run(rows, "blackhole")
+    assert raw.tx_wire_bytes == 500_000 * 96
 
 
 def test_quasar_has_no_word_size():
@@ -222,11 +262,11 @@ def test_csv_round_trip(tmp_path):
     rows = eth_counters.read_traffic(tmp_path / "eth_traffic.csv")
     idle = eth_counters.read_idle(tmp_path / "eth_idle.csv")
     (p,) = eth_counters.per_program(rows, "blackhole", idle)
-    assert p.tx_bytes == 64 * 96
+    assert p.tx_wire_bytes == 64 * 96
     run = eth_counters.per_run(
         eth_counters.read_run(tmp_path / "eth_run.csv"), "blackhole"
     )
-    assert run[0].rx_bytes == 960 and run[0].seq == 5
+    assert run[0].rx_wire_bytes == 960 and run[0].seq == 5
     assert eth_counters.main([str(tmp_path)]) == 0
 
 
