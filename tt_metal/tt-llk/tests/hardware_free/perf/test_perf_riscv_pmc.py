@@ -4,6 +4,7 @@
 
 """Hardware-free checks of the RISC-V performance monitor tables and decoder in tt_llk_perf."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -332,7 +333,7 @@ def _firmware(name):
     path = Path(__file__).resolve().parents[4] / "hw/firmware/src/tt-1xx" / name
     if not path.is_file():
         pytest.skip("not inside a tt-metal checkout")
-    return path.read_text()
+    return re.sub(r"//[^\n]*|/\*.*?\*/", "", path.read_text(), flags=re.S)
 
 
 # The Tensix hooks are in the kernel entries, so the Tensix firmware stays at its region size.
