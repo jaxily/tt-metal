@@ -119,8 +119,8 @@ inline void _llk_unpack_A_mop_config_(
     TTI_UNPACR_NOP(SrcA, p_unpacr_nop::UNP_SET_DVALID);
     TTI_UNPACR(SrcB, 0b1 /*Z inc*/, 0, 0, 0, 1 /* Set OvrdThreadId*/, 1 /*Set Dvalid*/, p_unpacr::RAREFYB_DISABLE, 0, 0, 0, 0, 1);
     TTI_UNPACR(SrcB, 0b1 /*Z inc*/, 0, 0, 0, 1 /* Set OvrdThreadId*/, 1 /*Set Dvalid*/, p_unpacr::RAREFYB_DISABLE, 0, 0, 0, 0, 1);
-    static constexpr std::uint32_t unpack_srca_zerosrc_set_dvalid = TT_OP_REPLAY(0, 2, 0, 0);
-    static constexpr std::uint32_t unpack_srcb_unpack_srcb        = TT_OP_REPLAY(2, 2, 0, 0);
+    const std::uint32_t unpack_srca_zerosrc_set_dvalid = TT_OP_REPLAY(0, 2, 0, 0);
+    const std::uint32_t unpack_srcb_unpack_srcb        = TT_OP_REPLAY(2, 2, 0, 0);
 
     if (should_unpack_to_dest(unpack_to_dest, unpack_src_format, unpack_dst_format))
     {

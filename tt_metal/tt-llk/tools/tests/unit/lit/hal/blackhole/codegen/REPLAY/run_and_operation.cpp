@@ -128,7 +128,7 @@ extern "C" __attribute__((noinline, used)) void program_mop_with_replay()
 // EndOp1 is written only with end ops; every other word is always written.
 extern "C" __attribute__((noinline, used)) void reference_program_mop_with_replay()
 {
-    constexpr std::uint32_t replay_op = TT_OP_REPLAY(16 /*start_idx*/, 2 /*len*/, 0 /*execute_while_loading*/, 0 /*load_mode*/);
+    const std::uint32_t replay_op = TT_OP_REPLAY(16 /*start_idx*/, 2 /*len*/, 0 /*execute_while_loading*/, 0 /*load_mode*/);
 
     volatile std::uint32_t *mop_cfg = reinterpret_cast<volatile std::uint32_t *>(TENSIX_MOP_CFG_BASE);
     ckernel::mop_sync();

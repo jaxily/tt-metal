@@ -122,7 +122,7 @@ inline void _llk_unpack_AB_compressed_custom_mm_init_(const std::uint32_t unpB_f
     regfile[p_gpr_unpack::PERF_UNPACK_NUM_TILES_1] = 0x10 | static_cast<std::uint32_t>(DataFormat::Bfp2_b);
 }
 
-constexpr std::uint32_t get_replay_insn_for_combo(const std::uint8_t combo)
+std::uint32_t get_replay_insn_for_combo(const std::uint8_t combo)
 {
     std::uint8_t prev = combo & 0b11;
     std::uint8_t curr = (combo >> 3) & 0b11;

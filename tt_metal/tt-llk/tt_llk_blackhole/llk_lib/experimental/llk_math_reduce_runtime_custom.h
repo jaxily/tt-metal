@@ -189,10 +189,10 @@ inline void _llk_math_reduce_block_max_row_mop_config_runtime_(std::uint32_t blo
 
         const std::uint32_t outer_loop_2f               = block_ct_dim;
         const std::uint32_t inner_loop_2f               = 1;
-        static constexpr std::uint32_t start_op_2f      = TT_OP_REPLAY(0, 2, 0, 0);
-        static constexpr std::uint32_t inner_loop_op_2f = TT_OP_NOP;
-        static constexpr std::uint32_t end_op_1_2f      = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
-        static constexpr std::uint32_t end_op_2_2f      = TT_OP_NOP;
+        const std::uint32_t start_op_2f      = TT_OP_REPLAY(0, 2, 0, 0);
+        const std::uint32_t inner_loop_op_2f = TT_OP_NOP;
+        const std::uint32_t end_op_1_2f      = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
+        const std::uint32_t end_op_2_2f      = TT_OP_NOP;
 
         ckernel::ckernel_template mop_template(outer_loop_2f, inner_loop_2f, inner_loop_op_2f);
         mop_template.set_start_op(start_op_2f);
@@ -241,10 +241,10 @@ inline void _llk_math_reduce_block_max_row_mop_config_runtime_(std::uint32_t blo
     const std::uint32_t outer_loop = block_ct_dim;
     const std::uint32_t inner_loop = 4;
 
-    static constexpr std::uint32_t start_op      = TT_OP_REPLAY(0, 2, 0, 0);
-    static constexpr std::uint32_t inner_loop_op = TT_OP_SETRWC(p_setrwc::CLR_NONE, p_setrwc::CR_D, 8, 0, 0, p_setrwc::SET_D);
-    static constexpr std::uint32_t end_op_1      = TT_OP_REPLAY(0, 2, 0, 0);
-    static constexpr std::uint32_t end_op_2      = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
+    const std::uint32_t start_op      = TT_OP_REPLAY(0, 2, 0, 0);
+    const std::uint32_t inner_loop_op = TT_OP_SETRWC(p_setrwc::CLR_NONE, p_setrwc::CR_D, 8, 0, 0, p_setrwc::SET_D);
+    const std::uint32_t end_op_1      = TT_OP_REPLAY(0, 2, 0, 0);
+    const std::uint32_t end_op_2      = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
 
     ckernel::ckernel_template mop_template(outer_loop, inner_loop, inner_loop_op);
     mop_template.set_start_op(start_op);
@@ -266,10 +266,10 @@ inline void _llk_math_reduce_block_max_row_mop_reprogram_only_runtime_(std::uint
         // Single face-row: reduce F0&F1 only, no F2 jump, no second reduce.
         const std::uint32_t outer_loop_2f               = block_ct_dim;
         const std::uint32_t inner_loop_2f               = 1;
-        static constexpr std::uint32_t start_op_2f      = TT_OP_REPLAY(0, 2, 0, 0);
-        static constexpr std::uint32_t inner_loop_op_2f = TT_OP_NOP;
-        static constexpr std::uint32_t end_op_1_2f      = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
-        static constexpr std::uint32_t end_op_2_2f      = TT_OP_NOP;
+        const std::uint32_t start_op_2f      = TT_OP_REPLAY(0, 2, 0, 0);
+        const std::uint32_t inner_loop_op_2f = TT_OP_NOP;
+        const std::uint32_t end_op_1_2f      = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
+        const std::uint32_t end_op_2_2f      = TT_OP_NOP;
 
         ckernel::ckernel_template mop_template(outer_loop_2f, inner_loop_2f, inner_loop_op_2f);
         mop_template.set_start_op(start_op_2f);
@@ -281,10 +281,10 @@ inline void _llk_math_reduce_block_max_row_mop_reprogram_only_runtime_(std::uint
     const std::uint32_t outer_loop = block_ct_dim;
     const std::uint32_t inner_loop = 4;
 
-    static constexpr std::uint32_t start_op      = TT_OP_REPLAY(0, 2, 0, 0);
-    static constexpr std::uint32_t inner_loop_op = TT_OP_SETRWC(p_setrwc::CLR_NONE, p_setrwc::CR_D, 8, 0, 0, p_setrwc::SET_D);
-    static constexpr std::uint32_t end_op_1      = TT_OP_REPLAY(0, 2, 0, 0);
-    static constexpr std::uint32_t end_op_2      = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
+    const std::uint32_t start_op      = TT_OP_REPLAY(0, 2, 0, 0);
+    const std::uint32_t inner_loop_op = TT_OP_SETRWC(p_setrwc::CLR_NONE, p_setrwc::CR_D, 8, 0, 0, p_setrwc::SET_D);
+    const std::uint32_t end_op_1      = TT_OP_REPLAY(0, 2, 0, 0);
+    const std::uint32_t end_op_2      = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
 
     ckernel::ckernel_template mop_template(outer_loop, inner_loop, inner_loop_op);
     mop_template.set_start_op(start_op);

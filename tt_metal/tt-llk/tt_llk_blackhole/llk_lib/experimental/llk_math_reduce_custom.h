@@ -183,16 +183,16 @@ inline void _llk_math_reduce_block_max_row_mop_config_(const ckernel::TensorShap
                 });
         }
 
-        static constexpr std::uint32_t outer_loop = block_ct_dim;
-        static constexpr std::uint32_t inner_loop = 1;
+        const std::uint32_t outer_loop = block_ct_dim;
+        const std::uint32_t inner_loop = 1;
 
         // Reduce F0 and F1 column-wise, doesn't change DEST counter
-        static constexpr std::uint32_t start_op = TT_OP_REPLAY(0, 2, 0, 0);
+        const std::uint32_t start_op = TT_OP_REPLAY(0, 2, 0, 0);
         // No F2 jump for a single face-row
-        static constexpr std::uint32_t inner_loop_op = TT_OP_NOP;
+        const std::uint32_t inner_loop_op = TT_OP_NOP;
         // Clear A valid bit to get another operand tile (scaler face stays the same)
-        static constexpr std::uint32_t end_op_1 = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
-        static constexpr std::uint32_t end_op_2 = TT_OP_NOP;
+        const std::uint32_t end_op_1 = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
+        const std::uint32_t end_op_2 = TT_OP_NOP;
 
         ckernel::ckernel_template mop_template(outer_loop, inner_loop, inner_loop_op);
         mop_template.set_start_op(start_op);
@@ -238,17 +238,17 @@ inline void _llk_math_reduce_block_max_row_mop_config_(const ckernel::TensorShap
             TTI_SETRWC(p_setrwc::CLR_B, 0, 0, 0, 0, p_setrwc::SET_ABD);
         });
 
-    static constexpr std::uint32_t outer_loop = block_ct_dim;
-    static constexpr std::uint32_t inner_loop = 4;
+    const std::uint32_t outer_loop = block_ct_dim;
+    const std::uint32_t inner_loop = 4;
 
     // Reduce F0 and F1 column-wise, doesn't change DEST counter
-    static constexpr std::uint32_t start_op = TT_OP_REPLAY(0, 2, 0, 0);
+    const std::uint32_t start_op = TT_OP_REPLAY(0, 2, 0, 0);
     // Increment DEST counter by 32 to point to F2 (DEST row 32)
-    static constexpr std::uint32_t inner_loop_op = TT_OP_SETRWC(p_setrwc::CLR_NONE, p_setrwc::CR_D, 8, 0, 0, p_setrwc::SET_D);
+    const std::uint32_t inner_loop_op = TT_OP_SETRWC(p_setrwc::CLR_NONE, p_setrwc::CR_D, 8, 0, 0, p_setrwc::SET_D);
     // Reduce F2 and F3 column-wise, doesn't change DEST counter, but clears A valid bits at the end
-    static constexpr std::uint32_t end_op_1 = TT_OP_REPLAY(0, 2, 0, 0);
+    const std::uint32_t end_op_1 = TT_OP_REPLAY(0, 2, 0, 0);
     // Clear A valid bit to get another operand tile (scaler face stays the same)
-    static constexpr std::uint32_t end_op_2 = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
+    const std::uint32_t end_op_2 = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
 
     ckernel::ckernel_template mop_template(outer_loop, inner_loop, inner_loop_op);
     mop_template.set_start_op(start_op);
@@ -271,12 +271,12 @@ inline void _llk_math_reduce_block_max_row_mop_reprogram_only_(const ckernel::Te
     if (tensor_shape.num_faces_r_dim == 1)
     {
         // Single face-row: reduce F0&F1 only, no F2 jump, no second reduce.
-        constexpr std::uint32_t outer_loop    = block_ct_dim;
-        constexpr std::uint32_t inner_loop    = 1;
-        constexpr std::uint32_t start_op      = TT_OP_REPLAY(0, 2, 0, 0);
-        constexpr std::uint32_t inner_loop_op = TT_OP_NOP;
-        constexpr std::uint32_t end_op_1      = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
-        constexpr std::uint32_t end_op_2      = TT_OP_NOP;
+        const std::uint32_t outer_loop    = block_ct_dim;
+        const std::uint32_t inner_loop    = 1;
+        const std::uint32_t start_op      = TT_OP_REPLAY(0, 2, 0, 0);
+        const std::uint32_t inner_loop_op = TT_OP_NOP;
+        const std::uint32_t end_op_1      = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
+        const std::uint32_t end_op_2      = TT_OP_NOP;
 
         ckernel::ckernel_template mop_template(outer_loop, inner_loop, inner_loop_op);
         mop_template.set_start_op(start_op);
@@ -285,13 +285,13 @@ inline void _llk_math_reduce_block_max_row_mop_reprogram_only_(const ckernel::Te
         return;
     }
 
-    constexpr std::uint32_t outer_loop = block_ct_dim;
-    constexpr std::uint32_t inner_loop = 4;
+    const std::uint32_t outer_loop = block_ct_dim;
+    const std::uint32_t inner_loop = 4;
 
-    constexpr std::uint32_t start_op      = TT_OP_REPLAY(0, 2, 0, 0);
-    constexpr std::uint32_t inner_loop_op = TT_OP_SETRWC(p_setrwc::CLR_NONE, p_setrwc::CR_D, 8, 0, 0, p_setrwc::SET_D);
-    constexpr std::uint32_t end_op_1      = TT_OP_REPLAY(0, 2, 0, 0);
-    constexpr std::uint32_t end_op_2      = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
+    const std::uint32_t start_op      = TT_OP_REPLAY(0, 2, 0, 0);
+    const std::uint32_t inner_loop_op = TT_OP_SETRWC(p_setrwc::CLR_NONE, p_setrwc::CR_D, 8, 0, 0, p_setrwc::SET_D);
+    const std::uint32_t end_op_1      = TT_OP_REPLAY(0, 2, 0, 0);
+    const std::uint32_t end_op_2      = TT_OP_SETRWC(p_setrwc::CLR_A, 0, 0, 0, 0, p_setrwc::SET_ABD);
 
     ckernel::ckernel_template mop_template(outer_loop, inner_loop, inner_loop_op);
     mop_template.set_start_op(start_op);
