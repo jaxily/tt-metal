@@ -9,6 +9,7 @@
 // User is likely using static analysis tool. Provide declarations.
 extern "C" void __builtin_rvtt_ttinsn(volatile unsigned long *, unsigned, unsigned, unsigned, unsigned) __attribute__((nothrow));
 extern "C" void (__builtin_rvtt_ttreplay)(volatile unsigned long *, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned) __attribute__((nothrow));
+extern "C" unsigned (__builtin_rvtt_ttreplay_op)(unsigned, unsigned, unsigned, unsigned, unsigned) __attribute__((nothrow));
 #endif
 #define TT_IP_INSN(IP, ENC, MOD, DST, SRC) __builtin_rvtt_ttinsn((IP), (ENC), MOD, DST, SRC)
 #elif defined(ARCH_WORMHOLE) && defined(LLK_BOOT_BRISC)
@@ -388,16 +389,19 @@ extern "C" void (__builtin_rvtt_ttreplay)(volatile unsigned long *, unsigned, un
 #define TTI_REG2FLOP(SizeSel, TargetSel, ByteOffset, ContextId_2, FlopIndex, RegIndex) \
     TTI_INSN(TT_OP_REG2FLOP(SizeSel, TargetSel, ByteOffset, ContextId_2, FlopIndex, RegIndex))
 
-#define TT_OP_REPLAY(start_idx, len, execute_while_loading, load_mode) \
-    TT_OP(0x04, (((start_idx) << 14) + ((len) << 4) + ((execute_while_loading) << 1) + ((load_mode) << 0)))
 #define TT_REPLAY_VALID(start_idx, len, execute_while_loading, load_mode) \
     (ckernel::is_valid(start_idx, 10) && ckernel::is_valid(len, 10) && ckernel::is_valid(execute_while_loading, 3) && ckernel::is_valid(load_mode, 1))
 #if __riscv_xtttensixwh || (__clang__ && defined(ARCH_WORMHOLE) && defined(COMPILE_FOR_TRISC))
+#define TT_OP_REPLAY(start_idx, len, execute_while_loading, load_mode) \
+    (__builtin_rvtt_ttreplay_op)(TT_OP(0x04, (((start_idx) << 14) + ((len) << 4) + ((execute_while_loading) << 1) + ((load_mode) << 0))), \
+                                 (start_idx), (len), (execute_while_loading), (load_mode))
 #define TT_REPLAY(start_idx, len, execute_while_loading, load_mode) \
     (__builtin_rvtt_ttreplay)(::ckernel::instrn_buffer, (start_idx), (len), 0, 0, (execute_while_loading), (load_mode))
 #define TTI_REPLAY(start_idx, len, execute_while_loading, load_mode) \
     (__builtin_rvtt_ttreplay)(nullptr, (start_idx), (len), 0, 0, (execute_while_loading), (load_mode))
 #else
+#define TT_OP_REPLAY(start_idx, len, execute_while_loading, load_mode) \
+    TT_OP(0x04, (((start_idx) << 14) + ((len) << 4) + ((execute_while_loading) << 1) + ((load_mode) << 0)))
 #define TT_REPLAY(start_idx, len, execute_while_loading, load_mode)     \
     TT_INSN(TT_OP_REPLAY(start_idx, len, execute_while_loading, load_mode))
 #define TTI_REPLAY(start_idx, len, execute_while_loading, load_mode) \

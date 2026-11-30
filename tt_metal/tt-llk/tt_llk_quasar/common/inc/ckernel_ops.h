@@ -10,6 +10,7 @@
 extern "C" void __builtin_rvtt_ttinsn(volatile unsigned long *, unsigned, unsigned, unsigned, unsigned) __attribute__((nothrow));
 extern "C" void (__builtin_rvtt_ttreplay)(volatile unsigned long *, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned)
     __attribute__((nothrow));
+extern "C" unsigned (__builtin_rvtt_ttreplay_op)(unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned) __attribute__((nothrow));
 #endif
 #define TT_IP_INSN(IP, ENC, FLAGS, DST_MASK, SRC_MASK) __builtin_rvtt_ttinsn((IP), (ENC), FLAGS, DST_MASK, SRC_MASK)
 #elif defined(ARCH_QUASAR) && defined(LLK_BOOT_BRISC)
@@ -544,14 +545,17 @@ extern "C" void (__builtin_rvtt_ttreplay)(volatile unsigned long *, unsigned, un
 #define TT_RDCFG(GprAddress, CfgReg)                                    TT_INSN(TT_OP_RDCFG(GprAddress, CfgReg))
 #define TTI_RDCFG(GprAddress, CfgReg)                                   TTI_INSN(TT_OP_RDCFG(GprAddress, CfgReg))
 
-#define TT_OP_REPLAY(start_idx, len, last, set_mutex, execute_while_loading, load_mode) \
-    TT_OP(0x04, (((start_idx) << 14) + ((len) << 4) + ((last) << 3) + ((set_mutex) << 2) + ((execute_while_loading) << 1) + ((load_mode) << 0)))
 #if __riscv_xtttensixqsr || (__clang__ && defined(ARCH_QUASAR) && defined(COMPILE_FOR_TRISC))
+#define TT_OP_REPLAY(start_idx, len, last, set_mutex, execute_while_loading, load_mode) \
+    (__builtin_rvtt_ttreplay_op)(TT_OP(0x04, (((start_idx) << 14) + ((len) << 4) + ((last) << 3) + ((set_mutex) << 2) + ((execute_while_loading) << 1) + ((load_mode) << 0))), \
+                                 (start_idx), (len), (execute_while_loading), (load_mode), (last), (set_mutex))
 #define TT_REPLAY(start_idx, len, last, set_mutex, execute_while_loading, load_mode) \
     (__builtin_rvtt_ttreplay)(::ckernel::instrn_buffer, (start_idx), (len), 0, 0, (execute_while_loading), (load_mode), (last), (set_mutex))
 #define TTI_REPLAY(start_idx, len, last, set_mutex, execute_while_loading, load_mode) \
     (__builtin_rvtt_ttreplay)(nullptr, (start_idx), (len), 0, 0, (execute_while_loading), (load_mode), (last), (set_mutex))
 #else
+#define TT_OP_REPLAY(start_idx, len, last, set_mutex, execute_while_loading, load_mode) \
+    TT_OP(0x04, (((start_idx) << 14) + ((len) << 4) + ((last) << 3) + ((set_mutex) << 2) + ((execute_while_loading) << 1) + ((load_mode) << 0)))
 #define TT_REPLAY(start_idx, len, last, set_mutex, execute_while_loading, load_mode) \
     TT_INSN(TT_OP_REPLAY(start_idx, len, last, set_mutex, execute_while_loading, load_mode))
 #define TTI_REPLAY(start_idx, len, last, set_mutex, execute_while_loading, load_mode) \
