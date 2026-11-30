@@ -1343,10 +1343,7 @@ void RunTimeOptions::HandleEnvVar(EnvVarID id, const char* value) {
             break;
 
         // TT_METAL_PROFILE_ETH_COUNTERS
-        // Snapshots the TX/RX queue counters and the firmware link counters of every active ethernet core around each
-        // slow-dispatch program and around the device lifetime, and writes the deltas to eth_traffic.csv and
-        // eth_run.csv. "1" also measures the idle rate of the queue registers once per device, "raw" skips that. Does
-        // not need the device profiler. Default: disabled.
+        // Ethernet link counters per slow-dispatch program and per run; "raw" skips the idle rate measurement.
         // See tt_metal/tt-llk/docs/performance_counters/eth_counters.md.
         // Usage: export TT_METAL_PROFILE_ETH_COUNTERS=1
         case EnvVarID::TT_METAL_PROFILE_ETH_COUNTERS: {

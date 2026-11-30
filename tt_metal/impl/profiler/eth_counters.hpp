@@ -7,6 +7,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -27,20 +28,18 @@ class MetalContext;
 // Reference: tt_metal/tt-llk/docs/performance_counters/eth_counters.md.
 namespace tt::tt_metal::eth_counters {
 
-inline constexpr std::string_view TRAFFIC_LOG = "eth_traffic.csv";
-inline constexpr std::string_view RUN_LOG = "eth_run.csv";
-inline constexpr std::string_view IDLE_LOG = "eth_idle.csv";
-inline constexpr std::string_view TRAFFIC_HEADER =
-    "device_id,program_id,launch_seq,flags,elapsed_ns,eth_x,eth_y,channel,counter,queue,delta";
-inline constexpr std::string_view RUN_HEADER =
-    "device_id,run_id,flags,elapsed_ns,eth_x,eth_y,channel,counter,queue,delta";
-inline constexpr std::string_view IDLE_HEADER = "device_id,eth_x,eth_y,channel,counter,queue,counts_per_second";
-
-// Bit set in the flags column of a row.
-inline constexpr uint32_t FLAG_OVERLAPPED = 1u << 0;  // another program was in flight on the device
-inline constexpr uint32_t FLAG_RESET = 1u << 1;       // a 64-bit counter went down in the window, its row is dropped
-inline constexpr uint32_t FLAG_STALE =
-    1u << 2;  // the firmware link counters did not refresh in the window, their rows are dropped
+inline constexpr std::string_view TRAFFIC_LOG = llk::perf::eth::TRAFFIC_LOG;
+inline constexpr std::string_view RUN_LOG = llk::perf::eth::RUN_LOG;
+inline constexpr std::string_view IDLE_LOG = llk::perf::eth::IDLE_LOG;
+inline constexpr std::string_view TRAFFIC_HEADER = llk::perf::eth::TRAFFIC_HEADER;
+inline constexpr std::string_view RUN_HEADER = llk::perf::eth::RUN_HEADER;
+inline constexpr std::string_view IDLE_HEADER = llk::perf::eth::IDLE_HEADER;
+using llk::perf::eth::FLAG_FW_UNCHECKED;
+using llk::perf::eth::FLAG_NOT_FINISHED;
+using llk::perf::eth::FLAG_OVERLAPPED;
+using llk::perf::eth::FLAG_RESET;
+using llk::perf::eth::FLAG_STALE;
+using llk::perf::eth::FLAG_WRAP_RISK;
 
 inline constexpr int8_t NO_QUEUE = -1;
 
@@ -70,6 +69,7 @@ struct Plan {
     std::vector<Item> items;
     uint32_t l1_base = 0;  // one block read per core covers every L1 item
     uint32_t l1_bytes = 0;
+    double min_wrap_seconds = 0;  // shortest time a 32-bit register can take to go round at the link rate, 0 if unknown
 
     size_t reading_size() const { return size_t(num_cores) * items.size(); }
 };
@@ -87,8 +87,15 @@ struct Delta {
 };
 
 // Nonzero differences only. A 64-bit value that went down is dropped and sets FLAG_RESET; stale L1 values of a core
-// are dropped and set FLAG_STALE.
+// are dropped and set FLAG_STALE; L1 values of an arch with no poll counter set FLAG_FW_UNCHECKED.
 std::vector<Delta> diff(const Plan& plan, const Reading& before, const Reading& after, uint32_t* flags);
+
+// FLAG_WRAP_RISK when a window of this length can hold more than one period of some 32-bit register, else 0.
+uint32_t wrap_flags(const Plan& plan, double seconds);
+
+// Reads a block until two consecutive reads agree (up to max_reads), so a 64-bit value the firmware is rewriting is
+// not returned half old and half new. The last read is returned if they never agree.
+std::vector<uint32_t> read_stable(const std::function<void(uint32_t*)>& read_once, size_t words, int max_reads = 4);
 
 // Adds the wrapped difference of every register value to totals, which is reading_size() long. Summed snapshot by
 // snapshot, a run keeps the counter periods that one open to close difference of a 32-bit register would lose.

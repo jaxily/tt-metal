@@ -119,14 +119,29 @@ TEST(EthCountersPlan, OldFirmwareDropsTheL1Items) {
     }
 }
 
+TEST(EthCountersPlan, WrapBoundFollowsTheLinkRateAndTheCounterUnit) {
+    const auto bh = make_plan(ec::Arch::BLACKHOLE, 1, true);
+    const auto wh = make_plan(ec::Arch::WORMHOLE, 1, true);
+    ASSERT_TRUE(bh.has_value() && wh.has_value());
+    // Blackhole: RXQ_BYTE_CNT counts bytes, 2^32 B at 50 GB/s. Wormhole: 2^32 words of 16 B at 12.5 GB/s.
+    EXPECT_NEAR(bh->min_wrap_seconds, 4294967296.0 / 50e9, 1e-6);
+    EXPECT_NEAR(wh->min_wrap_seconds, 4294967296.0 * 16 / 12.5e9, 1e-6);
+    const auto bh_words_only = make_plan(ec::Arch::BLACKHOLE, 1, false);
+    ASSERT_TRUE(bh_words_only.has_value());
+    EXPECT_EQ(wrap_flags(*bh, 0.05), 0u);
+    EXPECT_EQ(wrap_flags(*bh, 0.2), FLAG_WRAP_RISK);
+    EXPECT_EQ(wrap_flags(*wh, 5.0), 0u);
+    EXPECT_EQ(wrap_flags(*wh, 6.0), FLAG_WRAP_RISK);
+}
+
 TEST(EthCountersPlan, QuasarHasNoMap) { EXPECT_FALSE(make_plan(ec::Arch::QUASAR, 8, true).has_value()); }
 
 TEST(EthCountersLayout, QueueAddresses) {
     EXPECT_EQ(ec::tx_queue_address(ec::Arch::BLACKHOLE, 1, 0x40), 0xFFB91040u);
     EXPECT_EQ(ec::rx_queue_address(ec::Arch::BLACKHOLE, 2, 0x4C), 0xFFB9604Cu);
     EXPECT_EQ(ec::rx_queue_address(ec::Arch::WORMHOLE, 0, 0x14), 0xFFB92014u);
-    EXPECT_EQ(ec::layout_for(ec::Arch::BLACKHOLE).txq_word_bytes, 96u);
-    EXPECT_EQ(ec::layout_for(ec::Arch::WORMHOLE).txq_word_bytes, 16u);
+    EXPECT_EQ(ec::tables_for(ec::Arch::BLACKHOLE).layout.txq_word_bytes, 96u);
+    EXPECT_EQ(ec::tables_for(ec::Arch::WORMHOLE).layout.txq_word_bytes, 16u);
 }
 
 Reading flat(const Plan& plan, uint64_t value) {
@@ -217,6 +232,50 @@ TEST(EthCountersDiff, OnlyTheStaleCoreLosesItsLinkCounters) {
     EXPECT_EQ(flags, FLAG_STALE);
 }
 
+TEST(EthCountersDiff, WormholeLinkValuesAreFlaggedUnchecked) {
+    const auto plan = make_plan(ec::Arch::WORMHOLE, 1, true);
+    ASSERT_TRUE(plan.has_value());
+    Reading before = flat(*plan, 5), after = flat(*plan, 5);
+    after.values[index_of(*plan, ec::EthCounter::FW_CRC_ERR, Kind::L1, NO_QUEUE)] += 2;
+    uint32_t flags = 0;
+    const auto deltas = diff(*plan, before, after, &flags);
+    ASSERT_EQ(deltas.size(), 1u);
+    EXPECT_EQ(flags, FLAG_FW_UNCHECKED);
+
+    const auto queues_only = make_plan(ec::Arch::WORMHOLE, 1, false);
+    ASSERT_TRUE(queues_only.has_value());
+    flags = 0;
+    diff(*queues_only, flat(*queues_only, 1), flat(*queues_only, 2), &flags);
+    EXPECT_EQ(flags, 0u);
+}
+
+TEST(EthCountersRead, StableReadRetriesUntilTwoReadsAgree) {
+    int calls = 0;
+    // The second read catches the firmware between the two words of a 64-bit value.
+    const uint32_t reads[][2] = {{1, 7}, {2, 7}, {2, 8}, {2, 8}};
+    const auto block = read_stable(
+        [&](uint32_t* out) {
+            out[0] = reads[calls][0];
+            out[1] = reads[calls][1];
+            calls++;
+        },
+        2);
+    EXPECT_EQ(calls, 4);
+    EXPECT_EQ(block, (std::vector<uint32_t>{2, 8}));
+
+    calls = 0;
+    const uint32_t steady[][2] = {{5, 6}, {5, 6}};
+    const auto again = read_stable(
+        [&](uint32_t* out) {
+            out[0] = steady[calls][0];
+            out[1] = steady[calls][1];
+            calls++;
+        },
+        2);
+    EXPECT_EQ(calls, 2);
+    EXPECT_EQ(again, (std::vector<uint32_t>{5, 6}));
+}
+
 TEST(EthCountersRun, RegisterTotalsKeepEveryCounterPeriod) {
     const auto plan = make_plan(ec::Arch::BLACKHOLE, 1, true);
     ASSERT_TRUE(plan.has_value());
@@ -231,6 +290,12 @@ TEST(EthCountersRun, RegisterTotalsKeepEveryCounterPeriod) {
     add_register_deltas(*plan, b, c, totals);
     EXPECT_EQ(totals[words], 0x140000000ull);
     EXPECT_EQ(totals[frames], 0u);  // L1 values are 64-bit and come from the open and close readings
+}
+
+TEST(EthCountersNames, TheFileNamesAndFlagsAreTheSharedHeaderOnes) {
+    EXPECT_EQ(TRAFFIC_LOG, "eth_traffic.csv");
+    EXPECT_EQ(
+        FLAG_OVERLAPPED | FLAG_RESET | FLAG_STALE | FLAG_NOT_FINISHED | FLAG_WRAP_RISK | FLAG_FW_UNCHECKED, 0x3Fu);
 }
 
 TEST(EthCountersNames, EveryCounterOfTheTablesHasAName) {
