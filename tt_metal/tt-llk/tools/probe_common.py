@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: © 2026 Tenstorrent AI ULC
 # SPDX-License-Identifier: Apache-2.0
 
-"""Helpers of dram_validate.py: the card busy check and device selection; nothing here touches a device register."""
+"""Helpers of the DRAM and ethernet probes: the card busy check, device selection and exit helpers; nothing here
+touches a device register."""
 
 import os
 import sys

@@ -5,32 +5,23 @@
 tt-llk tables, card busy check. Nothing here writes a device register or L1.
 """
 
-import importlib.util
 import os
 import sys
 from pathlib import Path
 
-# tt_llk_perf is a sibling of this directory.
+# probe_common.py is in the parent directory and tt_llk_perf is next to it.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
+import probe_common  # noqa: E402
 from tt_llk_perf import headers  # noqa: E402
 
 BLACKHOLE_PCS_STATUS = 0xFFB9800C
 FAILED_READ = 0xFFFFFFFF
 
 
-def _dram_probe_helpers():
-    """The card busy check, executable check and fail of the DRAM probe, which has the same needs."""
-    path = Path(__file__).resolve().parents[1] / "dram_counters_probe" / "_common.py"
-    spec = importlib.util.spec_from_file_location("dram_probe_common", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-_dram = _dram_probe_helpers()
-card_busy = _dram.card_busy
-executable = _dram.executable
-fail = _dram.fail
+card_busy = probe_common.card_busy
+executable = probe_common.executable
+fail = probe_common.fail
 
 
 def require_idle_cards():

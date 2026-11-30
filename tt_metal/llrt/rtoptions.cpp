@@ -317,6 +317,17 @@ std::string normalize_path(const char* path, const std::string& subdir = "") {
 // Helper function to check if environment variable value is "1" (enabled)
 bool is_env_enabled(const char* value) { return value && value[0] == '1'; }
 
+// "raw" enables a host capture without its idle calibration, any other enabled value with it.
+void parse_capture_option(const char* value, bool& enabled, bool& calibrate) {
+    if (std::string_view(value) == "raw") {
+        enabled = true;
+        calibrate = false;
+    } else if (is_env_enabled(value)) {
+        enabled = true;
+        calibrate = true;
+    }
+}
+
 std::string trim_copy(const std::string& input) {
     auto first = std::find_if_not(input.begin(), input.end(), [](unsigned char ch) { return std::isspace(ch); });
     if (first == input.end()) {
@@ -1323,13 +1334,7 @@ void RunTimeOptions::HandleEnvVar(EnvVarID id, const char* value) {
         // See tt_metal/tt-llk/docs/performance_counters/dram_counters.md.
         // Usage: export TT_METAL_PROFILE_DRAM_COUNTERS=1
         case EnvVarID::TT_METAL_PROFILE_DRAM_COUNTERS: {
-            if (std::string_view(value) == "raw") {
-                this->profiler_dram_counters_enabled = true;
-                this->profiler_dram_counters_calibrate = false;
-            } else if (is_env_enabled(value)) {
-                this->profiler_dram_counters_enabled = true;
-                this->profiler_dram_counters_calibrate = true;
-            }
+            parse_capture_option(value, this->profiler_dram_counters_enabled, this->profiler_dram_counters_calibrate);
             break;
         }
 
@@ -1347,13 +1352,7 @@ void RunTimeOptions::HandleEnvVar(EnvVarID id, const char* value) {
         // See tt_metal/tt-llk/docs/performance_counters/eth_counters.md.
         // Usage: export TT_METAL_PROFILE_ETH_COUNTERS=1
         case EnvVarID::TT_METAL_PROFILE_ETH_COUNTERS: {
-            if (std::string_view(value) == "raw") {
-                this->profiler_eth_counters_enabled = true;
-                this->profiler_eth_counters_calibrate = false;
-            } else if (is_env_enabled(value)) {
-                this->profiler_eth_counters_enabled = true;
-                this->profiler_eth_counters_calibrate = true;
-            }
+            parse_capture_option(value, this->profiler_eth_counters_enabled, this->profiler_eth_counters_calibrate);
             break;
         }
 

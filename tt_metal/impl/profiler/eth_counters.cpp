@@ -19,7 +19,7 @@
 #include <tt-metalium/workload/program.hpp>
 
 #include "impl/context/metal_context.hpp"
-#include "impl/profiler/profiler_paths.hpp"
+#include "impl/profiler/host_capture.hpp"
 #include "llrt/rtoptions.hpp"
 #include "llrt/tt_cluster.hpp"
 #include <tt-metalium/mesh/legacy/device.hpp>
@@ -123,11 +123,6 @@ Reading read_all(MetalContext& ctx, ChipId chip, const DeviceState& st) {
     return reading;
 }
 
-double median(std::vector<double> v) {
-    std::sort(v.begin(), v.end());
-    return v[v.size() / 2];
-}
-
 // Counts per second that the queue registers move with no program running: keepalives and fabric heartbeats.
 void calibrate_idle(MetalContext& ctx, ChipId chip, DeviceState& st) {
     std::vector<std::vector<double>> rates(st.plan.reading_size());
@@ -144,30 +139,13 @@ void calibrate_idle(MetalContext& ctx, ChipId chip, DeviceState& st) {
     }
     st.idle_per_second.assign(rates.size(), 0.0);
     for (size_t v = 0; v < rates.size(); v++) {
-        st.idle_per_second[v] = median(rates[v]);
+        st.idle_per_second[v] = host_capture::median(rates[v]);
     }
-}
-
-std::filesystem::path log_path(std::string_view name) {
-    const std::filesystem::path dir = get_profiler_logs_dir();
-    std::error_code error;
-    std::filesystem::create_directories(dir, error);
-    return dir / name;
-}
-
-// The first write of a process starts a fresh file. Callers hold g_log_mutex.
-std::ofstream open_log(std::string_view name, std::string_view header, bool& started) {
-    std::ofstream out(log_path(name), started ? std::ios::app : std::ios::trunc);
-    if (!started) {
-        out << header << "\n";
-    }
-    started = true;
-    return out;
 }
 
 void write_idle_log(ChipId chip, const DeviceState& st) {
     std::lock_guard<std::mutex> lock(g_log_mutex);
-    std::ofstream out = open_log(IDLE_LOG, IDLE_HEADER, g_idle_started);
+    std::ofstream out = host_capture::open_log(IDLE_LOG, IDLE_HEADER, g_idle_started);
     const size_t per_core = st.plan.items.size();
     for (size_t v = 0; v < st.idle_per_second.size(); v++) {
         if (st.idle_per_second[v] == 0.0) {
@@ -262,7 +240,7 @@ void write_launch(DeviceState& st, ChipId chip, const Pending& pending, const Re
     flags |= wrap_flags(st.plan, double(ns) * 1e-9);
     const uint64_t seq = g_launch_seq++;
     std::lock_guard<std::mutex> lock(g_log_mutex);
-    std::ofstream out = open_log(TRAFFIC_LOG, TRAFFIC_HEADER, g_traffic_started);
+    std::ofstream out = host_capture::open_log(TRAFFIC_LOG, TRAFFIC_HEADER, g_traffic_started);
     for (const Delta& d : deltas) {
         const Item& item = st.plan.items[d.item];
         out << chip << "," << pending.program_id << "," << seq << "," << flags << "," << ns << ","
@@ -295,7 +273,7 @@ void write_run(DeviceState& st, ChipId chip, const Reading& before, const Readin
     const uint64_t ns = elapsed_ns(before, after);
     const uint64_t run = g_run_id++;
     std::lock_guard<std::mutex> lock(g_log_mutex);
-    std::ofstream out = open_log(RUN_LOG, RUN_HEADER, g_run_started);
+    std::ofstream out = host_capture::open_log(RUN_LOG, RUN_HEADER, g_run_started);
     for (const Delta& d : deltas) {
         const Item& item = st.plan.items[d.item];
         out << chip << "," << run << "," << flags << "," << ns << "," << st.cores[d.core].first << ","

@@ -22,7 +22,7 @@
 #include <internal/service/service_core_manager.hpp>
 
 #include "impl/context/metal_context.hpp"
-#include "impl/profiler/profiler_paths.hpp"
+#include "impl/profiler/host_capture.hpp"
 #include "llrt/rtoptions.hpp"
 #include "llrt/tt_cluster.hpp"
 #include <tt-metalium/mesh/legacy/device.hpp>
@@ -168,11 +168,6 @@ std::vector<uint32_t> read_writes(MetalContext& ctx, ChipId chip, DeviceState& s
     return read_counters(ctx, chip, st, [&](size_t c) { return is_write_counter(st.plan.counters[c]); });
 }
 
-double median(std::vector<double> v) {
-    std::sort(v.begin(), v.end());
-    return v[v.size() / 2];
-}
-
 // Words per own read that back-to-back reads of a tile's read counter add, per tile and NoC.
 Coupling measure_coupling(MetalContext& ctx, ChipId chip, DeviceState& st) {
     const Plan& plan = st.plan;
@@ -236,35 +231,18 @@ void calibrate_idle(MetalContext& ctx, ChipId chip, DeviceState& st) {
     const size_t n = tight[0].size();
     st.idle_per_pair.assign(n, 0.0);
     st.idle_per_second.assign(n, 0.0);
-    const double tight_s = median(tight_seconds);
-    const double spaced_s = median(spaced_seconds);
+    const double tight_s = host_capture::median(tight_seconds);
+    const double spaced_s = host_capture::median(spaced_seconds);
     for (size_t i = 0; i < n; i++) {
         std::vector<double> t, s;
         for (int k = 0; k < kCalibrationPairs; k++) {
             t.push_back(tight[k][i]);
             s.push_back(spaced[k][i]);
         }
-        const IdleFit fit = fit_idle(median(t), tight_s, median(s), spaced_s);
+        const IdleFit fit = fit_idle(host_capture::median(t), tight_s, host_capture::median(s), spaced_s);
         st.idle_per_pair[i] = fit.per_pair;
         st.idle_per_second[i] = fit.per_second;
     }
-}
-
-std::filesystem::path log_path(std::string_view name) {
-    const std::filesystem::path dir = get_profiler_logs_dir();
-    std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
-    return dir / name;
-}
-
-// The first write of a process starts a fresh file. Callers hold g_log_mutex.
-std::ofstream open_log(std::string_view name, std::string_view header, bool& started) {
-    std::ofstream out(log_path(name), started ? std::ios::app : std::ios::trunc);
-    if (!started) {
-        out << header << "\n";
-    }
-    started = true;
-    return out;
 }
 
 struct Coordinates {
@@ -285,7 +263,7 @@ Coordinates locate(const Plan& plan, size_t index) {
 
 void write_idle_log(ChipId chip, const DeviceState& st) {
     std::lock_guard<std::mutex> lock(g_log_mutex);
-    std::ofstream out = open_log(IDLE_LOG, dc::IDLE_HEADER, g_idle_started);
+    std::ofstream out = host_capture::open_log(IDLE_LOG, dc::IDLE_HEADER, g_idle_started);
     for (size_t i = 0; i < st.idle_per_pair.size(); i++) {
         if (st.idle_per_pair[i] == 0.0 && st.idle_per_second[i] == 0.0) {
             continue;
@@ -484,7 +462,7 @@ void close_controllers(
     st.controller_open = false;
     forget_controller_state(st);
     std::lock_guard<std::mutex> lock(g_log_mutex);
-    std::ofstream out = open_log(CONTROLLER_LOG, dc::CONTROLLER_HEADER, g_controller_started);
+    std::ofstream out = host_capture::open_log(CONTROLLER_LOG, dc::CONTROLLER_HEADER, g_controller_started);
     for (const auto& [c, values] : counts) {
         for (size_t i = 0; i < table.size; i++) {
             if (values[i] != 0) {
@@ -586,7 +564,7 @@ void close_launch(
     const uint64_t seq = g_launch_seq++;
     {
         std::lock_guard<std::mutex> lock(g_log_mutex);
-        std::ofstream out = open_log(TRAFFIC_LOG, dc::TRAFFIC_HEADER, g_traffic_started);
+        std::ofstream out = host_capture::open_log(TRAFFIC_LOG, dc::TRAFFIC_HEADER, g_traffic_started);
         for (const Delta& d : deltas) {
             out << chip << "," << pending.program_id << "," << seq << "," << flags << "," << elapsed_ns << ","
                 << st.tiles[d.tile].first << "," << st.tiles[d.tile].second << "," << d.noc << ","
