@@ -203,4 +203,4 @@ riscv_pmc.decode_launch("blackhole", kind, launch)         # event names, mcycle
 
 - Quasar TRISC and DM capture on silicon, and DM counters 5 and 6; only the emulator has run the capture.
 - ERISC1 capture needs an `ERISC1` lane in the tracy submodule. DRISC capture needs a DRISC device profiler first.
-- The meaning of individual per-stage events comes from the hardware description; only the union counter, `mcycle`, `EX_INST_RET` and the TRISC-only `MEM_INS_BUF_WRITE` were validated on silicon.
+- The meaning of individual per-stage events comes from the hardware description; only the union counter, `mcycle`, `EX_INST_RET` and the TRISC-only `MEM_INS_BUF_WRITE` were validated on silicon. Over a window `EX_INST_RET` lands one count either side of the `minstret` delta, the same for a given core in every run (p100a TRISCs: 9999, 10001, 10000 over 10000 instructions). The ISA documentation does not describe it.

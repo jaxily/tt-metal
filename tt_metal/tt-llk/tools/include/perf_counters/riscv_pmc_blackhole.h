@@ -71,7 +71,7 @@ inline constexpr std::array<Entry, 93> baby_events = {
     {PmcEvent::EX_MISPRED_DIR, 0x50000},                 // wrong direction
     {PmcEvent::EX_MISPRED_TGT_COND, 0x60000},            // wrong target, conditional
     {PmcEvent::EX_MISPRED_TGT_UNCOND, 0x70000},          // wrong target, unconditional
-    {PmcEvent::EX_INST_RET, 0x80000},                    // instruction retired; equals minstret
+    {PmcEvent::EX_INST_RET, 0x80000},                    // instruction retired; within one of minstret over a window
     {PmcEvent::LS_STALL_ANY, 0x100000},                  // memory operation valid but not accepted
     {PmcEvent::LS_STALL_NO_MEM_RTR, 0x200000},           // memory port not ready
     {PmcEvent::LS_STALL_LDQ_FULL, 0x300000},             // load queue full
