@@ -99,7 +99,7 @@ so the compute-bound ceiling on the attention speedup is (2N - 1) / N: 1.5x at C
 | CP sharding setting | `core::distributed::CpSharding {Contiguous, ZigZag}` in `ContextParallelConfig::sharding` (next to `reuse_forward_kv`); `cp_global_position` maps a device-order slot to its global position; `validate_cp_sequence_length` checks `S % (2N) == 0` for ZigZag. |
 | RoPE | `build_rope_params` builds each device's sin/cos rows at the global positions of the tokens it holds. Contiguous is the identity, so its tables do not change. |
 | Ring SDPA chunk list | `ring_sdpa_fw` / `ring_sdpa_bw` take a list of chunks and a `RingLoadBalancing {None, ZigZag}` mode. `get_ring_step_work(device, step)` returns `{execute, mask, chunk}`; each device's program descriptor binds `chunks[work.chunk]`, and a cache hit rebinds by list position. Outputs are caller-owned. No SDPA kernel change. |
-| Zig-zag ring attention | `ring_attention_sdpa_zigzag`, chosen by a switch on the sharding (the context's, or a per-call override). nano_gpt reorders every sample's tokens and targets once into zig-zag order before sharding. Pipeline-parallel Llama rejects ZigZag. |
+| Zig-zag ring attention | `ring_attention_sdpa_zigzag`, chosen by a switch on the sharding (the context's, or a per-call override). `ttml.core.distributed.shard_sequence` (used by `train.py`'s CP collate) reorders every sample's tokens, targets and loss mask into zig-zag order before sharding. Pipeline-parallel Llama rejects ZigZag. |
 
 ### 2.3 Why two calls per step
 
@@ -177,8 +177,7 @@ Short local sequences are slower: with 1k tokens per device (CP8, 8k) zig-zag ta
 
 - Causal attention only; a non-causal mask with ZigZag is rejected.
 - The local sequence must split into two tile-aligned halves (S_local % 64 == 0), and S % (2N) == 0.
-- The data loader must deliver tokens in zig-zag order; nano_gpt does. The Python trainers have no binding for the
-  setting yet.
+- The data loader must deliver tokens in zig-zag order; `train.py` does it through `shard_sequence`.
 - Not with pipeline parallelism.
 - Follow-ups:
   - one program per device range instead of per mesh coordinate, to cut host dispatch at small local sequences;
