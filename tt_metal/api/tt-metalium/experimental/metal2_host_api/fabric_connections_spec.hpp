@@ -70,6 +70,9 @@ namespace tt::tt_metal::experimental {
 // A name identifying a FabricConnectionsSpec within a ProgramSpec.
 using FabricConnectionsSpecName = ttsl::StrongType<std::string, struct FabricConnectionsSpecNameTag>;
 
+// One fabric connection target: a routing direction on a 1D fabric, or a peer fabric node on a 2D fabric.
+using FabricTarget = std::variant<tt::tt_fabric::RoutingDirection, tt::tt_fabric::FabricNodeId>;
+
 struct FabricConnectionsSpec {
     // Fabric 1D targets: routing directions.
     using Fabric1DTargets = std::vector<tt::tt_fabric::RoutingDirection>;
