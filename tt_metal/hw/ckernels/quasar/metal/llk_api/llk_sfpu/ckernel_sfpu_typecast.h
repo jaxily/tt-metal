@@ -96,13 +96,6 @@ inline VTYPE _typecast_load_() {
 // and advances to the next pair of rows — replacing the per-iteration _incr_counters_. Requires
 // init_typecast to have programmed ADDR_MOD_6. An Int32 result arrives sign-magnitude and is stored
 // as two's complement, the native Int32 Dest/L1 encoding.
-//
-// EN_32BIT_DEST is the Dest width (is_fp32_dest_acc_en). It only changes where an 8-bit integer result
-// goes: the SM8 / U8 store modes write the 8-bit field of one Dest row, which is the whole datum in
-// a 16-bit Dest but only half the word in a 32-bit one. An 8-bit integer in a 32-bit Dest is a
-// sign-magnitude word that the packer reads as Int32 and narrows on the way out (what
-// get_single_pack_src_format names for an Int8/UInt8 output there, tt-metal #67232), so the result
-// is stored as that whole word instead.
 template <DataFormat FMT, bool EN_32BIT_DEST, typename TYPE>
 inline void _typecast_store_(TYPE value) {
     if constexpr (
@@ -117,9 +110,8 @@ inline void _typecast_store_(TYPE value) {
         sfpi::dst_reg[0].mode<sfpi::DataLayout::I32>(ADDR_MOD_6) =
             sfpi::convert<sfpi::vInt>(sfpi::as<sfpi::vSMag>(value));
     } else if constexpr (_typecast_is_int8_<FMT>() && EN_32BIT_DEST) {
-        // The narrowing converts leave a sign-magnitude int32 in the lane (the SM8 / U8 store mode
-        // is what would have cut it to a byte), so the word is punned, not converted. An unsigned
-        // result is non-negative, so the same store covers UInt8.
+        // An 8-bit integer in a 32-bit Dest is a whole sign-magnitude word the packer reads as
+        // Int32 (#67811). The narrowing converts already leave one in the lane, so pun, not convert.
         sfpi::dst_reg[0].mode<sfpi::DataLayout::I32>(ADDR_MOD_6) = sfpi::as<sfpi::vInt>(value);
     } else if constexpr (FMT == DataFormat::Int16 || FMT == DataFormat::Int8) {
         constexpr sfpi::DataLayout layout = FMT == DataFormat::Int16 ? sfpi::DataLayout::SM16 : sfpi::DataLayout::SM8;
@@ -245,8 +237,8 @@ inline void _calculate_typecast_arith_sfp_rows_() {
  *
  * @tparam SRC_FMT: Source data format (the format currently in Dest).
  * @tparam DST_FMT: Destination data format to convert each element to.
- * @tparam EN_32BIT_DEST: Dest width (is_fp32_dest_acc_en). Selects how an 8-bit integer result is
- *         written: the 8-bit field of one row, or the whole 32-bit word (see @ref _typecast_store_).
+ * @tparam EN_32BIT_DEST: Dest width (is_fp32_dest_acc_en); selects how an 8-bit integer result is
+ *         stored (see @ref _typecast_store_).
  * @tparam ITERATIONS: Number of SFPU passes (each covers SFP_ROWS rows) needed to span the tile.
  * @note Call @ref init_typecast first to program the ADDR_MOD_6 every path stores through,
  *       including the dedicated UInt16 → Float32 kernel.
