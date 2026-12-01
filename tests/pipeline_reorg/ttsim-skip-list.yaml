@@ -67,3 +67,12 @@ quasar:
   - tt_metal/tt-llk/tests/python_tests/quasar/test_eltwise_unary_sfpu_quasar.py::test_dropout_reseed_quasar
   - "tt_metal/tt-llk/tests/python_tests/quasar/test_eltwise_unary_sfpu_quasar.py::test_eltwise_unary_sfpu_quasar[mathop_formats_dest_acc_sync_input_dims:(<MathOperation.Dropout:"
   - tt_metal/tt-llk/tests/python_tests/quasar/test_fused_quasar.py::test_fuser[quasar/sfpu_dropout_
+  # ttsim: check_unpack_formats in_fmt=0 out_fmt=5 to_dest_like=1 (Float32 -> Float16_b
+  # unpack to Dest with dest_acc=No) is unimplemented. Runs on the weekly --no-ignore pass.
+  - "tt_metal/tt-llk/tests/python_tests/quasar/test_eltwise_binary_sfpu_quasar.py::test_eltwise_binary_sfpu_float_quasar[formats:Float32->Float16_b-dest_acc:No-"
+  # ttsim: SfpuElwdiv Float16_b -> Float32 at dest_acc=Yes misses max_ulp=4 (1-2 ulp off).
+  # Not yet confirmed as a ttsim-only difference; check on silicon before dropping the skip.
+  - "tt_metal/tt-llk/tests/python_tests/quasar/test_eltwise_binary_sfpu_quasar.py::test_eltwise_binary_sfpu_float_quasar[formats:Float16_b->Float32-dest_acc:Yes-mathop:SfpuElwdiv-"
+  # ttsim: SfpuElwadd bcast Float16_b at dest_acc=Yes loses the sign of a zero result.
+  # Not yet confirmed as a ttsim-only difference; check on silicon before dropping the skip.
+  - "tt_metal/tt-llk/tests/python_tests/quasar/test_eltwise_binary_sfpu_quasar.py::test_eltwise_binary_sfpu_bcast_quasar[formats:Float16_b->Float16_b-dest_acc:Yes-mathop:SfpuElwadd-"
