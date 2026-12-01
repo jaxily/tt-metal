@@ -108,7 +108,7 @@ def split_k_ran(device, tt_q, tt_kv, tt_idx, kv_format, kc, v_dim=V_DIM):
         ttnn.graph.begin_graph_capture(ttnn.graph.RunMode.NO_DISPATCH)
         try:
             ttnn.transformer.sparse_sdpa(
-                q, tt_kv, idx, v_dim, kv_format=kv_format, scale=k_dim**-0.5, k_chunk_size=kc
+                q, tt_kv, idx, v_dim, kv_format=kv_format, scale=k_dim**-0.5, k_chunk_size=kc, stage_kv=False
             )
         finally:
             graph = ttnn.graph.end_graph_capture()
@@ -945,7 +945,8 @@ def test_sparse_sdpa_split_k_kv_formats(device, kv_dtype, H, S, T, TOPK, k_dim, 
 def test_sparse_sdpa_plan_follows_free_l1(device):
     """Shrinking the free L1 steps the scaled-KV plan down: split-K with a whole k_chunk of K slabs, split-K with two
     slabs, whole-token with a whole chunk, whole-token with two. Each step must be a new program whose CBs end below
-    the L1 tensor: a cache hit would reuse the previous program, whose CB region overlaps the tensor."""
+    the L1 tensor: a cache hit would reuse the previous program, whose CB region overlaps the tensor. KV staging is off:
+    it takes whatever L1 the plan leaves."""
     H, S, T, TOPK, kc = 64, 160, 4096, 2048, 128
     grid = device.compute_with_storage_grid_size()
     cores = grid.x * grid.y
@@ -963,7 +964,7 @@ def test_sparse_sdpa_plan_follows_free_l1(device):
         """Run the op. Return the output and the end of the CB region (0 on a program-cache hit)."""
         ttnn.graph.begin_graph_capture(ttnn.graph.RunMode.NORMAL)
         try:
-            out = scaled_sdpa(q_in, tt_packed, idx_in, kc)
+            out = scaled_sdpa(q_in, tt_packed, idx_in, kc, stage_kv=False)
         finally:
             graph = ttnn.graph.end_graph_capture()
         cbs = [node["params"] for node in graph if node["node_type"] == "circular_buffer_allocate"]
@@ -1041,6 +1042,36 @@ def test_sparse_sdpa_production_pcc(device, H, nv_id, cols):
         )
     out = scaled_sdpa(tt_q, tt_packed, idx_dev(indices, device), kc, **kwargs)
     assert_pcc_per_token(ttnn.to_torch(out), golden(q, reconstructed, indices, SCALE, V_DIM), f"H={H} ")
+
+
+@run_for_blackhole()
+@pytest.mark.parametrize(
+    "T,TOPK", [(1500, 1024), (3 * 2048 + 700, 2048)], ids=["below_one_block", "staged_blocks_and_partial_tail"]
+)
+@pytest.mark.parametrize("nv_id", ["all", "causal"])
+def test_sparse_sdpa_staged_kv_exact(device, T, TOPK, nv_id):
+    """KV staging changes where picks are read from, never the output: staged and unstaged runs are bit-identical,
+    with picks in staged blocks, in the never-staged partial last block and sentinel tails."""
+    H, S, kc = 64, 160, 256
+    nv_fn = {"all": lambda s: TOPK, "causal": lambda s: min(TOPK, 1 + s * 13)}[nv_id]
+    q, _, indices = make_inputs(H, S, T, TOPK, K_DIM, nv_fn, seed=91)
+    tt_packed, reconstructed = make_scaled_kv_cache(device, 1, T, seed=92)
+    tt_q, tt_idx = bf16_dev(q, device), idx_dev(indices, device)
+    device.clear_program_cache()  # both runs build their program: the CB count tells them apart
+
+    def run(stage_kv):
+        ttnn.graph.begin_graph_capture(ttnn.graph.RunMode.NORMAL)
+        try:
+            out = ttnn.to_torch(scaled_sdpa(tt_q, tt_packed, tt_idx, kc, stage_kv=stage_kv))
+        finally:
+            graph = ttnn.graph.end_graph_capture()
+        return out, sum(node["node_type"] == "circular_buffer_allocate" for node in graph)
+
+    staged, staged_cbs = run(True)
+    unstaged, unstaged_cbs = run(False)
+    assert staged_cbs == unstaged_cbs + 1, "staging must take the free L1"
+    assert torch.equal(staged, unstaged)
+    assert_pcc_per_token(unstaged, golden(q, reconstructed, indices, SCALE, V_DIM))
 
 
 # ---- fused-dequant edge cases on a small scaled-FP8 shape ----
