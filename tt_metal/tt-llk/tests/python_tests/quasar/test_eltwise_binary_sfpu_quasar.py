@@ -30,9 +30,11 @@ from helpers.param_config import (
     generate_quasar_sfpu_format_variants,
     input_output_formats,
     parametrize,
+    quasar_sfpu_dest_acc_modes,
     quasar_sfpu_fpu_route_variants,
     resolve_quasar_sfpu_variant,
     runtime,
+    unique_quasar_sfpu_formats,
 )
 from helpers.perf.core import create_test_or_perf_config
 from helpers.stimuli_config import StimuliConfig
@@ -516,9 +518,23 @@ def _approx_modes_for_mathop(mathop):
     return [ApproximationMode.No]
 
 
+# Every valid route: Float16_b with a 32-bit Dest and the Float16_b/Float32 mixes are
+# not folded into the Float32 rows, because WH/BH time them and perf reuses these sweeps.
+_FLOAT_ROUTE_VARIANTS = generate_quasar_sfpu_format_variants(
+    MathOperation.SfpuElwadd,
+    input_output_formats([DataFormat.Float16_b, DataFormat.Float32]),
+    full_format_route_sweep=True,
+)
+_BCAST_ROUTE_VARIANTS = [
+    variant
+    for variant in _FLOAT_ROUTE_VARIANTS
+    if variant.formats.input_format == variant.formats.output_format
+]
+
+
 FLOAT_SWEEP = dict(
-    formats=[variant.formats for variant in _FLOAT_VARIANTS],
-    dest_acc=_dest_acc_for_float_formats,
+    formats=unique_quasar_sfpu_formats(_FLOAT_ROUTE_VARIANTS),
+    dest_acc=lambda formats: quasar_sfpu_dest_acc_modes(_FLOAT_ROUTE_VARIANTS, formats),
     mathop=_FLOAT_MATHOPS,
     approx_mode=_approx_modes_for_mathop,
 )
@@ -740,8 +756,8 @@ def test_eltwise_binary_sfpu_dest_depth_quasar(format_variant, mathop, num_block
 # Broadcast float ops (add, sub, mul) with src1 col 0 (COL) or row 0 (ROW).
 # ===========================================================================
 BCAST_SWEEP = dict(
-    formats=[variant.formats for variant in _FLOAT_VARIANTS],
-    dest_acc=_dest_acc_for_float_formats,
+    formats=unique_quasar_sfpu_formats(_BCAST_ROUTE_VARIANTS),
+    dest_acc=lambda formats: quasar_sfpu_dest_acc_modes(_BCAST_ROUTE_VARIANTS, formats),
     mathop=[
         MathOperation.SfpuElwadd,
         MathOperation.SfpuElwsub,
