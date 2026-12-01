@@ -5,7 +5,7 @@ import pytest
 import torch
 import ttnn
 
-from tests.ttnn.unit_tests.operations.experimental.kda.kda_test_utils import (
+from tests.ttnn.nightly.unit_tests.operations.experimental.kda.kda_test_utils import (
     TokenErrorAccumulator,
     golden_floor,
     nrmse,

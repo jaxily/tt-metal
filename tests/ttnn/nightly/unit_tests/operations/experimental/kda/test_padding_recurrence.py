@@ -7,7 +7,7 @@ import torch
 
 import ttnn
 from tt_py_test_utils_common.utility_functions import run_for_blackhole
-from tests.ttnn.unit_tests.operations.experimental.kda.kda_test_utils import assert_bit_identical
+from tests.ttnn.nightly.unit_tests.operations.experimental.kda.kda_test_utils import assert_bit_identical
 
 pytestmark = run_for_blackhole()
 
@@ -104,7 +104,7 @@ def test_padding_scan_preserves_valid_group_states(device, width):
         _host_inputs,
         _run,
     )
-    from tests.ttnn.unit_tests.operations.experimental.kda.kda_test_utils import make_actual_start
+    from tests.ttnn.nightly.unit_tests.operations.experimental.kda.kda_test_utils import make_actual_start
 
     heads, groups, chunks_per_group = 2, 4, 2
     inputs = _device_inputs(_host_inputs(heads, groups * chunks_per_group, width, width, seed=1912), device)

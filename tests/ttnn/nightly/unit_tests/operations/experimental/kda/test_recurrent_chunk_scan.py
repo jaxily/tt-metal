@@ -29,7 +29,7 @@ from tests.ttnn.nightly.unit_tests.operations.experimental.kda.recurrent_chunk_s
     run_recurrent,
     to_device,
 )
-from tests.ttnn.unit_tests.operations.experimental.kda.kda_test_utils import (
+from tests.ttnn.nightly.unit_tests.operations.experimental.kda.kda_test_utils import (
     assert_accurate,
     assert_bit_identical,
     assert_equal,

@@ -20,6 +20,6 @@ def isolated_program_cache(device):
 
 @pytest.fixture
 def zero_actual_start(device):
-    from tests.ttnn.unit_tests.operations.experimental.kda.kda_test_utils import make_actual_start
+    from tests.ttnn.nightly.unit_tests.operations.experimental.kda.kda_test_utils import make_actual_start
 
     return make_actual_start(device, 0)

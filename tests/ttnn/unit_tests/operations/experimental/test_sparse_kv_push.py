@@ -20,8 +20,9 @@ import torch
 
 import ttnn
 from models.common.ci_failure import assert_perf_gate
-from models.demos.deepseek_v3_d_p.tt.mla.sparse_kv_push import SparseKvPushPart as Part
-from models.demos.deepseek_v3_d_p.utils.smbus_telemetry import require_high_power
+from tests.ttnn.unit_tests.operations.high_power import require_high_power
+
+Part = ttnn.experimental.SparseKvPushPart
 from tt_py_test_utils_common.realtime_profiler_utils import profile_realtime_program_merged
 
 # The ops' compact layout (pages_per_packet, banks), exported for tests to lay out reference buffers.

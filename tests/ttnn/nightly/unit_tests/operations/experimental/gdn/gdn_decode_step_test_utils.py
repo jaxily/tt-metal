@@ -10,7 +10,7 @@ import torch
 from loguru import logger
 
 import ttnn
-from tests.ttnn.unit_tests.operations.experimental.kda.kda_test_utils import assert_accurate, nrmse
+from tests.ttnn.nightly.unit_tests.operations.experimental.kda.kda_test_utils import assert_accurate, nrmse
 
 NV, NK, DK, DV = 6, 2, 128, 128
 KD, VD = NK * DK, NV * DV

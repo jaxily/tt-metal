@@ -12,11 +12,11 @@ import torch
 from loguru import logger
 
 import ttnn
-from tests.ttnn.unit_tests.operations.experimental.kda.kda_test_utils import make_actual_start
+from tests.ttnn.nightly.unit_tests.operations.experimental.kda.kda_test_utils import make_actual_start
 from tt_py_test_utils_common.utility_functions import run_for_blackhole, skip_with_llk_assert, skip_with_watcher
 from tests.ttnn.nightly.unit_tests.operations.experimental.kda import kda_performance_model_test_utils as perf_model
 from tests.ttnn.profiling.realtime_profiler_utils import profile_realtime_program
-from tests.ttnn.unit_tests.operations.experimental.kda.kda_test_utils import (
+from tests.ttnn.nightly.unit_tests.operations.experimental.kda.kda_test_utils import (
     assert_accurate,
     assert_bit_identical,
     assert_equal,
