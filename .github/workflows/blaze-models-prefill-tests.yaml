@@ -63,10 +63,10 @@ on:
         type: boolean
         default: false
         description: "Gemma4: every Gemma4 leg except layer perf"
-      gemma4_prefill_kv_pcc:
+      glm53_sc4_perf:
         type: boolean
         default: false
-        description: "Gemma4 > gemma4_prefill_kv_pcc"
+        description: "TEMP: GLM-5.3 SC4 [RING,RING] MTP perf job only"
       gemma4_d_p_layer_perf:
         type: boolean
         default: false
