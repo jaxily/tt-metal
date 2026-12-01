@@ -670,7 +670,18 @@ def _resolve_quasar_typecast_variant(
         return None
 
     if output_format.is_integer():
-        pack_src = _quasar_sfpu_hardware_format(output_format)
+        if dest_acc == DestAccumulation.Yes and output_format in (
+            DataFormat.Int8,
+            DataFormat.UInt8,
+        ):
+            # An 8-bit integer in a 32-bit Dest is a sign-magnitude word split across two rows,
+            # which the packer reads as Int32 and narrows on the way out. The kernel's store writes
+            # that whole word (_typecast_store_ EN_32BIT_DEST), so naming the narrow L1 format here
+            # would read one row and lose the magnitude. Same rule as tt-metal's
+            # get_single_pack_src_format (tt-metal #67232, #67811).
+            pack_src = DataFormat.Int32
+        else:
+            pack_src = _quasar_sfpu_hardware_format(output_format)
     elif dest_acc == DestAccumulation.Yes:
         pack_src = DataFormat.Float32
     else:

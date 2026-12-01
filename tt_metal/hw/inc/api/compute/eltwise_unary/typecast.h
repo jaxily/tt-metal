@@ -76,7 +76,9 @@ inline constexpr bool _typecast_is_sfpu_no_op_(DataFormat src, DataFormat dst) {
  *  - Quasar: declare the circular buffers as Int8 and unpack the source to Dest. Int8 is a native
  *    Dest format there and its datums are sign-magnitude, which is what the shared kernel's SM8
  *    load and store decode, so the byte needs no reinterpretation on that path. Sign-magnitude
- *    has no -128, so the range is [-127, 127].
+ *    has no -128, so the range is [-127, 127]. In a 32-bit Dest an 8-bit integer is a whole
+ *    sign-magnitude word that the packer reads as Int32, so the kernel stores the result as that
+ *    word rather than through the SM8 / U8 mode (see _typecast_store_).
  *
  * Return value: None
  *
@@ -114,7 +116,7 @@ ALWI void typecast_tile(uint32_t idst) {
             DST_SYNC_MODE,
             is_fp32_dest_acc_en,
             calculate_typecast,
-            (effective_input_format, effective_output_format, SFPU_ITERATIONS),
+            (effective_input_format, effective_output_format, is_fp32_dest_acc_en, SFPU_ITERATIONS),
             idst,
             VectorMode::RC));
     }
