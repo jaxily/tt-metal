@@ -133,6 +133,10 @@ def __getitem__(input_tensor: ttnn.Tensor, slices) -> ttnn.Tensor:
             elif step < 0:
                 raise ValueError("step must be greater than zero")
 
+            # torch clamps a stop past the dim extent; ttnn.slice rejects it, so clamp here.
+            if stop is not None and stop > shape[dim_idx]:
+                stop = shape[dim_idx]
+
             final_slices.append(slice(start, stop, step))
         else:
             raise TypeError(f"Invalid slice type: {s}")
