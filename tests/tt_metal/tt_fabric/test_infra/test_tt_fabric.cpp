@@ -210,6 +210,10 @@ int main(int argc, char** argv) {
             tt::tt_metal::MetalContext::instance().rtoptions().set_enable_fabric_vc2(true);
         }
 
+        if (test_config.fabric_setup.host_rdma) {
+            tt::tt_metal::MetalContext::instance().rtoptions().set_enable_fabric_host_rdma(true);
+        }
+
         log_info(
             tt::LogTest,
             "Opening devices with topology: {} and fabric_tensix_config: {}",
@@ -308,6 +312,9 @@ int main(int argc, char** argv) {
 
                 log_info(tt::LogTest, "Launching programs");
                 test_context.launch_programs();
+
+                // Returns once every host RDMA request has completed; does nothing for a test without host RDMA flows.
+                test_context.drive_host_traffic();
 
                 log_info(tt::LogTest, "Waiting for programs");
                 test_context.wait_for_programs_with_progress();
