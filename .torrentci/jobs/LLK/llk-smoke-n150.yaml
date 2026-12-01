@@ -1,0 +1,106 @@
+---
+# PR Gate llk-smoke-tests on one n150, as its two pytest-split groups.
+# 32 GiB: at 24 GiB the suite peaked at 23.5 GB and xdist workers were killed.
+jobs:
+  - id: llk-smoke-n150-g1
+    name: LLK smoke n150 (1/2)
+    description: Run PR Gate LLK smoke tests group 1/2 on one n150 (VM path, vfio-vm)
+    timeout: 90m
+    runs-on:
+      kubernetes:
+        os: linux
+        arch: amd64
+        image:
+          from-job: llk-ci-image
+          image: llk-ci
+        accelerator:
+          type: n150
+          count: 1
+        resources:
+          requests:
+            cpu: '16'
+            memory: 32Gi
+            ephemeral-storage: 30Gi
+          limits:
+            cpu: '16'
+            memory: 32Gi
+            ephemeral-storage: 30Gi
+    env:
+      # Steps get HOME=/, unwritable, and the image sets none (torrentci#3936).
+      - name: HOME
+        value: /tmp/home
+      - name: CHIP_ARCH
+        value: wormhole
+      - name: PYTEST_MARKERS
+        value: not perf and not nightly and not quasar and not accuracy
+    steps:
+      - id: setup
+        kind: shell
+        shell:
+          run:
+            - mkdir -p "$HOME"
+            # The guest /workspace is a 9p share, about 3x slower for kernel builds (torrentci#2327).
+            - >-
+              mkdir -p /tmp/ws && tar -C "$PWD" --exclude=./.git -cf - . | tar -C /tmp/ws -xf -
+            - cd /tmp/ws/tt_metal/tt-llk/tests && ./setup_testing_env.sh
+      - id: group-1
+        kind: shell
+        # Same limit as GitHub's leg, so a test over budget fails in both.
+        timeout: 15m
+        shell:
+          run:
+            - >-
+              cd /tmp/ws/tt_metal/tt-llk/tests/python_tests;
+              pytest -q --override-ini=log_cli=false -n auto -x --dist=worksteal -m "$PYTEST_MARKERS"
+              --splits 2 --group 1 --timeout=60 --durations=25 .
+  - id: llk-smoke-n150-g2
+    name: LLK smoke n150 (2/2)
+    description: Run PR Gate LLK smoke tests group 2/2 on one n150 (VM path, vfio-vm)
+    timeout: 90m
+    runs-on:
+      kubernetes:
+        os: linux
+        arch: amd64
+        image:
+          from-job: llk-ci-image
+          image: llk-ci
+        accelerator:
+          type: n150
+          count: 1
+        resources:
+          requests:
+            cpu: '16'
+            memory: 32Gi
+            ephemeral-storage: 30Gi
+          limits:
+            cpu: '16'
+            memory: 32Gi
+            ephemeral-storage: 30Gi
+    env:
+      # Steps get HOME=/, unwritable, and the image sets none (torrentci#3936).
+      - name: HOME
+        value: /tmp/home
+      - name: CHIP_ARCH
+        value: wormhole
+      - name: PYTEST_MARKERS
+        value: not perf and not nightly and not quasar and not accuracy
+    steps:
+      - id: setup
+        kind: shell
+        shell:
+          run:
+            - mkdir -p "$HOME"
+            # The guest /workspace is a 9p share, about 3x slower for kernel builds (torrentci#2327).
+            - >-
+              mkdir -p /tmp/ws && tar -C "$PWD" --exclude=./.git -cf - . | tar -C /tmp/ws -xf -
+            - cd /tmp/ws/tt_metal/tt-llk/tests && ./setup_testing_env.sh
+      - id: group-2
+        kind: shell
+        # Same limit as GitHub's leg, so a test over budget fails in both.
+        timeout: 15m
+        shell:
+          run:
+            - >-
+              cd /tmp/ws/tt_metal/tt-llk/tests/python_tests;
+              pytest -q --override-ini=log_cli=false -n auto -x --dist=worksteal -m "$PYTEST_MARKERS"
+              --splits 2 --group 2 --timeout=60 --durations=25 .
