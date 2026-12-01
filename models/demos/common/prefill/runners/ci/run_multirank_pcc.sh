@@ -235,7 +235,7 @@ case "${MODEL}" in
           # The D2H layer-ack service cannot run on a mesh two hosts share; acks go through the completion router.
           # Packed traced forwards report through D2H layer acks (each stage's leader host, on its own chips); one chunk
           # per forward reports through the completion router.
-          if [ "${VARIANT}" = _packed ] || [ "${VARIANT}" = _packed4 ]; then
+          if [ "${VARIANT%_packed*}" != "${VARIANT}" ]; then
             RUNNER_ENV+=" export PREFILL_LAYER_ACK_D2H=1;"
           else
             RUNNER_ENV+=" export PREFILL_LAYER_ACK_D2H=0;"
@@ -363,6 +363,11 @@ if [ -n "${VARIANT}" ]; then
   if [ "${VARIANT}" = _packed ]; then
     # Packed is gated on its own baseline (perf_baselines.json <model>/<config>_packed), and must measure
     # something even before it has one.
+    PERF_CONFIG="${CONFIG}${VARIANT}"
+    REQUIRE_TPS=1
+  elif [ -f "${PERF_BASELINES}" ] && python3 -c 'import json,sys; sys.exit(sys.argv[3] not in json.load(open(sys.argv[1]))["baselines"].get(sys.argv[2], {}))' \
+      "${PERF_BASELINES}" "${MODEL}" "${CONFIG}${VARIANT}"; then
+    # A variant with its own <config><variant> baseline is gated on it.
     PERF_CONFIG="${CONFIG}${VARIANT}"
     REQUIRE_TPS=1
   else
