@@ -179,6 +179,16 @@ def create_multimodal_model(
         max_seq_len = max(max_seq_len, _MISTRAL_VISION_MAX_SEQ_LEN_FLOOR)
 
     tt_model_args = ModelArgs(mesh_device, max_batch_size=max_batch_size, max_seq_len=max_seq_len)
+    # The official demo is non-paged. Batched prefill needs a page table and
+    # raises UnboundLocalError (fill_page_table) for Mistral-Small on 1xP150.
+    # Prefill then runs one user at a time; decode still runs the full batch.
+    # Set MISTRAL_BATCHED_PREFILL=1 to keep the stock path.
+    if (
+        "Mistral-Small-3." in tt_model_args.base_model_name
+        and tt_model_args.device_name == "P150"
+        and os.environ.get("MISTRAL_BATCHED_PREFILL", "0") != "1"
+    ):
+        tt_model_args.disable_batched_prefill = True
     assert tt_model_args.is_multimodal, "This model is multimodal"
     if tt_model_args.is_90b:
         assert tt_model_args.device_name == "T3K", "90B model only supported on T3K right now"
@@ -340,7 +350,7 @@ def test_multimodal_demo_text(
     request,
     temperature: float = 0,
     top_p: float = 0.9,
-    max_gen_len: Optional[int] = 500,
+    max_gen_len: Optional[int] = int(os.environ.get("MAX_GEN_LEN", "500")),
     model_parallel_size: Optional[int] = None,
 ):
     """
