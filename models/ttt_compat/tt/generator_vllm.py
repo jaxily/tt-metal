@@ -2,6 +2,7 @@
 
 # SPDX-License-Identifier: Apache-2.0
 
+import os
 from types import SimpleNamespace
 from typing import List, Mapping, Union
 
@@ -476,7 +477,8 @@ class Mistral3ForConditionalGeneration(Generator, SupportsMultiModal):
         assert optimizations is None, "Custom optimizations are not supported for this model"
         from models.ttt_compat.demo.simple_vision_demo import create_multimodal_model
 
-        max_seq_len = 1024 * 128
+        # Stock hardcodes 128K, which sizes rope/warmup for 128K. Override for 1xP150.
+        max_seq_len = int(os.environ.get("MISTRAL_VLLM_MAX_SEQ_LEN", 1024 * 128))
 
         submesh_devices = create_submeshes(mesh_device, tt_data_parallel)
 
@@ -528,7 +530,19 @@ class Mistral3ForConditionalGeneration(Generator, SupportsMultiModal):
             prompt_lens=prompt_lens,
             pixel_values=pixel_values if pixel_values else None,
             image_sizes=image_sizes if image_sizes else None,
+            enable_trace=kwargs.get("enable_trace", False),
+            sampling_params=kwargs.get("sampling_params", None),
+            empty_slots=kwargs.get("empty_slots", None),
         )
+
+    def warmup_model_prefill(self, kv_cache, enable_trace, can_sample_on_device, greedy_only=False):
+        # The vLLM runner resets already_warmed_up_prefill after phase 1. With
+        # decode-only tracing, a lazy re-warmup on the first real request then
+        # runs behind the decode trace and clashes in L1 on 1xP150.
+        if getattr(self, "_mistral_prefill_warmed", False):
+            return
+        super().warmup_model_prefill(kv_cache, enable_trace, can_sample_on_device, greedy_only)
+        self._mistral_prefill_warmed = True
 
     def decode_forward(self, *args, **kwargs):
         return super().decode_forward(*args, **kwargs)
