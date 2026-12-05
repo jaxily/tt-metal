@@ -3895,6 +3895,7 @@ class ModelArgs:
         # crossover it buys nothing and still pays the gather. The L1 budget is the looser of the
         # two bounds and stays as a cap. A wide-N projection such as the LM head is already past
         # the crossover at the stock width, which is why the stock width is also the floor.
+        res = base
         for bw in range(min(16, k_tiles), base, -1):
             if k_tiles % bw:
                 continue
@@ -3903,19 +3904,34 @@ class ModelArgs:
             if bw * per_worker_n > HOP_IN_WEIGHT_TILES:
                 continue
             if bw * per_worker_n <= l1_budget_tiles:
-                # Stock floors at per_core_k (~5 for dim=5120 @ 32 cores). That
-                # CB footprint overlaps live L1 (~56 KiB) on first decode FF1
-                # of Mistral-Small-24B on 1xP150.
-                if (
-                    self.device_name == "P150"
-                    and "Mistral-Small-3." in self.base_model_name
-                    and "24B" in self.base_model_name
-                ):
-                    return min(bw, 1)
-                return bw
+                res = bw
+                break
         if self.device_name == "P150" and "Mistral-Small-3." in self.base_model_name and "24B" in self.base_model_name:
-            return min(base, 1)
-        return base
+            return self._mistral_p150_decode_in0_block_w(k, n, k_tiles, per_core_k)
+        return res
+
+    def _mistral_p150_decode_in0_block_w(self, k: int, n: int, k_tiles: int, per_core_k: int) -> int:
+        """Per-shape decode in0_block_w for Mistral-Small-24B on a single P150, where L1 is tight.
+
+        FF2 (k=hidden_dim, n=dim) has 1024 K tiles and only 5 N tiles per core, so at width 1 its
+        1024-hop activation chain, not its weight read, sets its time (BFP4 weights did not make it
+        faster: ~841 us per call either way). Width 16 lifted demo batch-32 decode from 259.6 to
+        288.3 tok/s (4: 281.8, 8: 286.3); 32 clashes with L1. FF1/FF3 (k=dim, n=hidden_dim) only have legal widths
+        1, 5, 10, ... and 5 already clashes (~57 KiB over), so they stay at 1, as does everything else.
+        MISTRAL_DECODE_IN0_FF2 / MISTRAL_DECODE_IN0_FF13 override the caps (largest legal width <= cap).
+        """
+        if k == self.hidden_dim and n == self.dim:
+            cap = int(os.environ.get("MISTRAL_DECODE_IN0_FF2", "16"))
+        elif k == self.dim and n == self.hidden_dim:
+            cap = int(os.environ.get("MISTRAL_DECODE_IN0_FF13", "1"))
+        else:
+            cap = 1
+        legal = [
+            v
+            for v in range(1, min(cap, k_tiles) + 1)
+            if k_tiles % v == 0 and (per_core_k % v == 0 or v % per_core_k == 0)
+        ]
+        return max(legal) if legal else 1
 
     def dram_shard_core_grid_for_k(self, k: int) -> Tuple[int, int]:
         rows, cols = self.find_grid(k // ttnn.TILE_SIZE)
