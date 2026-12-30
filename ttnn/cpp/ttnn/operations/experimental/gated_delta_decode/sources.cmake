@@ -1,0 +1,7 @@
+# Source files for ttnn_op_experimental_gated_delta_decode.
+
+set(TTNN_OP_EXPERIMENTAL_GATED_DELTA_DECODE_API_HEADERS gated_delta_decode.hpp)
+
+set(TTNN_OP_EXPERIMENTAL_GATED_DELTA_DECODE_SRCS gated_delta_decode.cpp)
+
+set(TTNN_OP_EXPERIMENTAL_GATED_DELTA_DECODE_NANOBIND_SRCS gated_delta_decode_nanobind.cpp)
