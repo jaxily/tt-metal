@@ -10,7 +10,7 @@
 #include <tt-metalium/constants.hpp>
 #include <tt-metalium/utils/math.hpp>
 #include <tt-metalium/mesh/mesh_device.hpp>
-#include <tt-metalium/experimental/noc.hpp>
+#include <tt-metalium/core_coord.hpp>
 
 namespace ttnn::operations::experimental::mixed_bfp_matmul {
 
